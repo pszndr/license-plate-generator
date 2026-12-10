@@ -1,0 +1,28 @@
+{
+  "aHigherWeightMakesThatFormatAppearMore": "A higher weight makes that format appear more often.",
+  "clockOnlyOnNewPlate": "Update the clock only when a new plate is shown",
+  "closeSettings": "Close settings",
+  "connectingToServer": "Connecting to server...",
+  "couldNotSaveSettings": "Could not save settings",
+  "language": "Language",
+  "licensePlateGenerator": "License Plate Generator",
+  "loadingSettings": "Loading settings…",
+  "openSettings": "Open settings",
+  "plateFormatWeights": "Plate format weights",
+  "secondsValue": "{{seconds}} s",
+  "serverTimeUnavailable": "Server time unavailable",
+  "settings": "Settings",
+  "settingsSyncNotice": "Changes apply to every open browser.",
+  "updateFrequency": "Update frequency",
+  "validation": {
+    "clockOnPlateChangeNotBoolean": "clockOnPlateChange must be true or false",
+    "emptySettingsUpdate": "Expected weights, language, interval, or clockOnPlateChange",
+    "expectedSettingsObject": "Expected an object with weights, language, interval, or clockOnPlateChange",
+    "expectedWeightsObject": "Expected an object mapping formats to weights",
+    "intervalOutOfRange": "Interval must be an integer from {{min}} to {{max}} seconds",
+    "noActiveWeight": "At least one selected plate format needs a weight above 0",
+    "unknownFormat": "Unknown plate format: {{format}}",
+    "unsupportedLanguage": "Unsupported language: {{language}}",
+    "weightOutOfRange": "Weight for {{format}} must be an integer from {{min}} to {{max}}"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "aHigherWeightMakesThatFormatAppearMore": "Um peso maior faz esse formato aparecer com mais frequência.",
+  "clockOnlyOnNewPlate": "Atualizar o relógio somente ao exibir uma nova placa",
+  "closeSettings": "Fechar configurações",
+  "connectingToServer": "Conectando ao servidor...",
+  "couldNotSaveSettings": "Não foi possível salvar as configurações",
+  "language": "Idioma",
+  "licensePlateGenerator": "Gerador de placas",
+  "loadingSettings": "Carregando configurações…",
+  "openSettings": "Abrir configurações",
+  "plateFormatWeights": "Pesos dos formatos de placa",
+  "secondsValue": "{{seconds}} s",
+  "serverTimeUnavailable": "Hora do servidor indisponível",
+  "settings": "Configurações",
+  "settingsSyncNotice": "As mudanças se aplicam para todos os navegadores abertos.",
+  "updateFrequency": "Frequência de atualização",
+  "validation": {
+    "clockOnPlateChangeNotBoolean": "clockOnPlateChange deve ser true ou false",
+    "emptySettingsUpdate": "Esperado weights, language, interval ou clockOnPlateChange",
+    "expectedSettingsObject": "Esperado um objeto com weights, language, interval ou clockOnPlateChange",
+    "expectedWeightsObject": "Esperado um objeto que associe formatos de placa a pesos",
+    "intervalOutOfRange": "O intervalo deve ser um número inteiro de {{min}} a {{max}} segundos",
+    "noActiveWeight": "Pelo menos um formato de placa selecionado precisa de um peso acima de 0",
+    "unknownFormat": "Formato de placa desconhecido: {{format}}",
+    "unsupportedLanguage": "Idioma não suportado: {{language}}",
+    "weightOutOfRange": "O peso de {{format}} deve ser um número inteiro de {{min}} a {{max}}"
+  }
+}
