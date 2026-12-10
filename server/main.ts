@@ -1,7 +1,8 @@
 import http from "node:http";
 import path from "node:path";
 
-import express from "express";
+import express, { type ErrorRequestHandler } from "express";
+import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import { Server } from "socket.io";
 
@@ -33,7 +34,20 @@ const app = express();
 app.use(helmet());
 app.use(express.json());
 const server = http.createServer(app);
-const io = new Server(server);
+
+// Browsers may only open a socket from the page's own host. Requests without an
+// Origin header (non-browser clients) are allowed.
+const io = new Server(server, {
+  allowRequest: (req, callback) => {
+    const origin = req.headers.origin;
+    if (!origin) return callback(null, true);
+    try {
+      callback(null, new URL(origin).host === req.headers.host);
+    } catch {
+      callback(null, false);
+    }
+  }
+});
 
 // The client formats the time in the language each browser displays, so the
 // server only sends the instant and the zone it reads the clock in.
@@ -75,7 +89,17 @@ app.get(`${API_PREFIX}/settings`, (_req, res) => {
 });
 
 // Partial update: only the fields present in the body change.
-app.put(`${API_PREFIX}/settings`, (req, res) => {
+// Unauthenticated for now: anyone who can reach the server can change the shared
+// settings. Authentication for changing settings will be considered in the future.
+const settingsUpdateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many settings updates, try again later" }
+});
+
+app.put(`${API_PREFIX}/settings`, settingsUpdateLimiter, (req, res) => {
   const result = applySettingsUpdate(settings, req.body, plateFormatNames);
   if (!result.ok) {
     res.status(400).json({ error: result.error });
@@ -108,6 +132,14 @@ app.get("/{*path}", (_req, res) => {
     if (err) res.status(404).send("<h1>Not found</h1>");
   });
 });
+
+// Replaces Express's default handler, which prints stack traces outside production.
+const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+  const status = (error as { status?: number }).status ?? 500;
+  if (status >= 500) console.error(error);
+  res.sendStatus(status);
+};
+app.use(errorHandler);
 
 let generationTimer: NodeJS.Timeout | undefined;
 

@@ -17,7 +17,9 @@ Settings are owned by the server, so every connected browser sees the same value
 The interface text and the clock use the chosen language. Translations live in `src/locales/<language>/translation.json`; i18next is configured in `src/i18n.ts`.
 
 - `GET /api/settings`: returns `{ formats, languages, language, weights, interval, clockOnPlateChange }`.
-- `PUT /api/settings`: body may include `"language"` (one of `languages`), `"weights"`, `"interval"` (an integer from 1 to 60), and/or `"clockOnPlateChange"` (a boolean), e.g. `{ "language": "es", "interval": 10, "clockOnPlateChange": false, "weights": { "AR": 50, ... } }`. Returns the updated settings, or `400` for an invalid update.
+- `PUT /api/settings`: body may include `"language"` (one of `languages`), `"weights"`, `"interval"` (an integer from 1 to 60), and/or `"clockOnPlateChange"` (a boolean), e.g. `{ "language": "es", "interval": 10, "clockOnPlateChange": false, "weights": { "AR": 50, ... } }`. Returns the updated settings, or `400` for an invalid update. Updates are limited to 30 per minute per IP (`429` when exceeded).
+
+**Security note:** `PUT /api/settings` is currently unauthenticated, so anyone who can reach the server can change the shared settings. Authentication for changing settings will be considered in the future.
 
 Each new plate gets a random pastel background in each browser. The clock in
 the top-left corner displays the server's local date and time, including its
