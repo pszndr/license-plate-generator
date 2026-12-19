@@ -3,12 +3,15 @@ import { useTranslation } from "react-i18next";
 
 import {
   fetchSettings,
+  SettingsAuthError,
   SettingsValidationError,
   updateSettings,
   type SettingsChanges,
   type SettingsPayload
 } from "../api.ts";
 import { getSocket } from "../socket.ts";
+
+const TOKEN_KEY = "settingsToken";
 
 export function useSettings() {
   const { t, i18n } = useTranslation();
@@ -58,9 +61,35 @@ export function useSettings() {
           })
         };
       });
+      // Reverts the optimistic change to whatever the server actually has.
+      const revert = () =>
+        fetchSettings()
+          .then(setSettings)
+          .catch(error => console.error(error));
+      const failSaving = () => {
+        setError(t("couldNotSaveSettings", "Could not save settings"));
+        revert();
+      };
       try {
-        await updateSettings(changes);
+        await updateSettings(
+          changes,
+          sessionStorage.getItem(TOKEN_KEY) ?? undefined
+        );
       } catch (saveError) {
+        if (saveError instanceof SettingsAuthError) {
+          // Ask once; a second rejection is final so a wrong token cannot loop.
+          sessionStorage.removeItem(TOKEN_KEY);
+          const token = window.prompt(t("settingsTokenPrompt"));
+          if (!token) return failSaving();
+          sessionStorage.setItem(TOKEN_KEY, token);
+          try {
+            await updateSettings(changes, token);
+          } catch {
+            sessionStorage.removeItem(TOKEN_KEY);
+            failSaving();
+          }
+          return;
+        }
         setError(
           saveError instanceof SettingsValidationError
             ? t(saveError.issue.key, saveError.issue.values ?? {})
@@ -68,10 +97,7 @@ export function useSettings() {
               ? saveError.message
               : t("couldNotSaveSettings", "Could not save settings")
         );
-        // Revert the optimistic change to whatever the server actually has.
-        fetchSettings()
-          .then(setSettings)
-          .catch(error => console.error(error));
+        revert();
       }
     },
     [t]

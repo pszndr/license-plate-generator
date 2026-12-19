@@ -9,10 +9,12 @@
   "loadingSettings": "Cargando configuración…",
   "openSettings": "Abrir configuración",
   "plateFormatWeights": "Peso de los formatos de placa",
+  "plateHistory": "Placas recientes",
   "secondsValue": "{{seconds}} s",
   "serverTimeUnavailable": "Hora del servidor no disponible",
   "settings": "Configuración",
   "settingsSyncNotice": "Los cambios se aplican a todos los navegadores abiertos.",
+  "settingsTokenPrompt": "Token de configuración:",
   "updateFrequency": "Frecuencia de actualización",
   "validation": {
     "clockOnPlateChangeNotBoolean": "clockOnPlateChange debe ser true o false",

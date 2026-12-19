@@ -9,10 +9,12 @@
   "loadingSettings": "Loading settings…",
   "openSettings": "Open settings",
   "plateFormatWeights": "Plate format weights",
+  "plateHistory": "Recent plates",
   "secondsValue": "{{seconds}} s",
   "serverTimeUnavailable": "Server time unavailable",
   "settings": "Settings",
   "settingsSyncNotice": "Changes apply to every open browser.",
+  "settingsTokenPrompt": "Settings token:",
   "updateFrequency": "Update frequency",
   "validation": {
     "clockOnPlateChangeNotBoolean": "clockOnPlateChange must be true or false",

@@ -14,7 +14,9 @@ describe("Plate", () => {
     expect(container.querySelector(".plate-number")?.textContent).toBe(
       "AB 123 CD"
     );
-    expect(container.querySelector(".plate-band")?.textContent).toBe("BRASIL");
+    expect(container.querySelector(".plate-country")?.textContent).toBe(
+      "BRASIL"
+    );
   });
 
   it("shows the flag of the plate's country in the band", () => {
@@ -34,6 +36,38 @@ describe("Plate", () => {
   it("renders empty when no plate is given", () => {
     const { container } = render(<Plate />);
     expect(container.querySelector(".plate-number")?.textContent).toBe("");
-    expect(container.querySelector(".plate-band")?.textContent).toBe("");
+    expect(container.querySelector(".plate-country")?.textContent).toBe("");
+  });
+  it("spells the logo Mercosul on Brazilian plates", () => {
+    const { container } = render(
+      <Plate plate="AB 123 CD" country="BRASIL" code="BR" />
+    );
+    expect(
+      container.querySelector(".plate-logo")?.getAttribute("aria-label")
+    ).toBe("Mercosul");
+  });
+
+  it("spells the logo Mercosur on the other plates", () => {
+    const { container } = render(
+      <Plate plate="AB 12345" country="BOLIVIA" code="BO" />
+    );
+    expect(
+      container.querySelector(".plate-logo")?.getAttribute("aria-label")
+    ).toBe("Mercosur");
+  });
+
+  it("shows the QR code and BR inscription only on Brazilian plates", () => {
+    const { container } = render(
+      <Plate plate="ABC1D23" country="BRASIL" code="BR" />
+    );
+    expect(container.querySelector(".plate-qr")).not.toBeNull();
+    expect(container.querySelector(".plate-br")?.textContent).toBe("BR");
+
+    cleanup();
+    const other = render(
+      <Plate plate="AB 12345" country="BOLIVIA" code="BO" />
+    );
+    expect(other.container.querySelector(".plate-qr")).toBeNull();
+    expect(other.container.querySelector(".plate-br")).toBeNull();
   });
 });

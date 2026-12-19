@@ -1,0 +1,27 @@
+/* Shared design tokens. Override on :root (or any ancestor) to retheme the UI components. */
+:root {
+  --color-primary: #16fbff;
+  --color-primary-contrast: #101820;
+  --color-surface: #2d2d2d;
+  --color-surface-raised: #3a3a3a;
+  --color-text: #dedede;
+  --color-text-muted: #acacac;
+  --color-border: #5a5a5a;
+  --color-danger-bg: #fde8e8;
+  --color-danger-text: #9b1c1c;
+  --color-overlay: rgb(0 0 0 / 0.5);
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-full: 999px;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+
+  --shadow-drawer: -4px 0 16px rgb(0 0 0 / 0.25);
+  --transition-duration: 250ms;
+  --focus-ring: 2px solid var(--color-primary);
+}

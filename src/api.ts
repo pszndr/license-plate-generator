@@ -5,17 +5,7 @@ export type LatestPlate = {
   backgroundColor: string;
 };
 
-export async function fetchLatestPlate(): Promise<LatestPlate> {
-  const response = await fetch("/api/latest");
-  if (!response.ok) {
-    throw new Error(`Failed to fetch latest plate: ${response.status}`);
-  }
-
-  const { latestPlate } = (await response.json()) as {
-    latestPlate: LatestPlate;
-  };
-  return latestPlate;
-}
+export type PlateHistoryEntry = LatestPlate & { id: number };
 
 export type SettingsPayload = {
   formats: string[];
@@ -58,12 +48,29 @@ export class SettingsValidationError extends Error {
   }
 }
 
-export async function updateSettings(changes: SettingsChanges): Promise<void> {
+// Thrown when the server requires a settings token and the request did not
+// carry an accepted one (HTTP 401). The UI prompts for it; the message here is
+// for logs only.
+export class SettingsAuthError extends Error {
+  constructor() {
+    super("Settings update requires a token");
+    this.name = "SettingsAuthError";
+  }
+}
+
+export async function updateSettings(
+  changes: SettingsChanges,
+  token?: string
+): Promise<void> {
   const response = await fetch("/api/settings", {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
+    },
     body: JSON.stringify(changes)
   });
+  if (response.status === 401) throw new SettingsAuthError();
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as {
       error?: string | SettingsValidationIssue;

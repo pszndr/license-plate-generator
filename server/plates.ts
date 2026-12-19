@@ -19,9 +19,34 @@ export function randomPastelColor(): string {
 
 // Each format is picked with probability weight / sum(weights). Formats with
 // no weight or a weight of 0 are never picked.
+const DUPLICATE_RETRIES = 10;
+
+// Wraps a plate source so consecutive calls never return the same plate text
+// while another can be drawn. After DUPLICATE_RETRIES collisions the candidate
+// is returned anyway, so the wrapper always terminates.
+export function createDuplicateGuard(
+  generateOne: () => GeneratedPlate,
+  previousPlate?: string
+): () => GeneratedPlate {
+  let lastPlate = previousPlate;
+  return () => {
+    let candidate = generateOne();
+    for (
+      let attempt = 0;
+      attempt < DUPLICATE_RETRIES && candidate.plate === lastPlate;
+      attempt++
+    ) {
+      candidate = generateOne();
+    }
+    lastPlate = candidate.plate;
+    return candidate;
+  };
+}
+
 export function createPlateGenerator(
   formats: readonly string[],
-  weights: Readonly<Record<string, number>>
+  weights: Readonly<Record<string, number>>,
+  previousPlate?: string
 ): () => GeneratedPlate {
   if (formats.length === 0) {
     throw new Error("At least one plate format is required");
@@ -52,7 +77,7 @@ export function createPlateGenerator(
     return generators[generators.length - 1];
   };
 
-  return () => {
+  const generateOne = () => {
     const { code, country, generator } = pickFormat();
     return {
       plate: generator.gen(),
@@ -61,4 +86,5 @@ export function createPlateGenerator(
       backgroundColor: randomPastelColor()
     };
   };
+  return createDuplicateGuard(generateOne, previousPlate);
 }

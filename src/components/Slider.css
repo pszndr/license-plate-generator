@@ -1,0 +1,52 @@
+.slider {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.slider-label {
+  font-weight: 600;
+}
+
+.slider-label:empty {
+  display: none;
+}
+
+.slider-input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 8px;
+  border-radius: 4px;
+  background: #555;
+  accent-color: var(--color-primary);
+}
+
+.slider-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  border-radius: 2px;
+  border: 2px solid green;
+}
+
+.slider-input::-moz-range-thumb {
+  background: var(--color-primary);
+  border-radius: 2px;
+  border: 2px solid green;
+}
+
+.slider-input:focus-visible {
+  outline: var(--focus-ring);
+}
+
+.slider-value {
+  min-width: 2.5rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

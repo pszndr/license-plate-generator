@@ -6,6 +6,7 @@
   --plate-height: calc(var(--plate-width) * 130 / 400);
   --plate-frame: calc(var(--plate-width) * 0.012);
 
+  position: relative;
   box-sizing: border-box;
   width: var(--plate-width);
   height: var(--plate-height);
@@ -20,21 +21,22 @@
 
 .plate-band {
   position: relative;
-  flex: 0 0 25%;
+  flex: 0 0 30%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #0636a2;
+  background: #0c2e88;
   white-space: nowrap;
 }
 
 .plate-country {
-  margin-top: calc(var(--plate-height) * 0.03);
+  margin-top: calc(var(--plate-height) * 0.04);
   color: #fff;
   font-family: Arial, Helvetica, sans-serif;
   font-weight: 700;
-  font-size: calc(var(--plate-height) * 0.12);
-  letter-spacing: 0.075em;
+  font-size: calc(var(--plate-height) * 0.16);
+  letter-spacing: 0.1em;
+  transform: scaleX(0.7);
   text-transform: uppercase;
 }
 
@@ -44,18 +46,47 @@
   align-items: center;
   justify-content: center;
   font-family: cargo2;
-  font-size: calc(var(--plate-height) * 0.52);
+  font-size: calc(var(--plate-height) * 0.54);
   line-height: 1;
-  letter-spacing: calc(var(--plate-width) * 0.005);
+  letter-spacing: 0;
   white-space: nowrap;
 }
 
 .plate-flag {
   position: absolute;
-  top: 50%;
+  top: 46%;
   right: calc(var(--plate-width) * 0.015);
   height: calc(var(--plate-height) * 0.16);
   aspect-ratio: 3 / 2;
   transform: translateY(-50%);
-  border: 1px solid #fff;
+  outline: 3px solid #fff;
+  border-radius: 4px;
+}
+
+.plate-logo {
+  position: absolute;
+  top: 46%;
+  left: calc(var(--plate-width) * 0.025);
+  width: calc(var(--plate-width) * 0.1);
+  height: auto;
+  transform: translateY(-50%);
+}
+
+.plate-qr {
+  position: absolute;
+  top: calc(var(--plate-height) * 0.34);
+  left: calc(var(--plate-width) * 0.0125);
+  width: calc(var(--plate-height) * 0.17);
+  height: calc(var(--plate-height) * 0.17);
+}
+
+.plate-br {
+  position: absolute;
+  bottom: calc(var(--plate-height) * 0.01);
+  left: calc(var(--plate-width) * -0.01);
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: calc(var(--plate-height) * 0.2);
+  transform: scaleX(0.5);
+  font-weight: 700;
+  line-height: 1;
 }

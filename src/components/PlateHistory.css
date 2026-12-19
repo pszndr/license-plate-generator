@@ -1,0 +1,55 @@
+.plate-history {
+  position: absolute;
+  bottom: 1rem;
+  left: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0 1rem;
+  box-sizing: border-box;
+  list-style: none;
+  display: flex;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  overflow-x: hidden;
+}
+
+.plate-history-item {
+  flex: 0 0 auto;
+  overflow: hidden;
+  white-space: nowrap;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.9);
+  color: #222;
+  font-family: monospace;
+  font-size: 1rem;
+}
+
+.plate-history-code {
+  opacity: 0.6;
+  font-size: 0.8em;
+}
+
+.plate-history-item--new {
+  animation: plate-history-enter 0.5s ease-out;
+}
+
+@keyframes plate-history-enter {
+  from {
+    max-width: 0;
+    padding-left: 0;
+    padding-right: 0;
+    opacity: 0;
+  }
+  to {
+    max-width: 20rem;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plate-history-item--new {
+    animation: none;
+  }
+}

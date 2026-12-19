@@ -1,0 +1,39 @@
+import { useEffect, useRef, useState } from "react";
+
+import type { PlateHistoryEntry } from "../api.ts";
+import { getSocket } from "../socket.ts";
+
+// The server owns the history and pushes the full list on connect, after every
+// new plate, and in response to requestState.
+export function usePlateHistory(): {
+  history: PlateHistoryEntry[];
+  newEntryId?: number;
+} {
+  const [history, setHistory] = useState<PlateHistoryEntry[]>([]);
+  const [newEntryId, setNewEntryId] = useState<number | undefined>(undefined);
+  const previousFirstId = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    const socket = getSocket();
+    const onHistory = (next: PlateHistoryEntry[]) => {
+      const firstId = next[0]?.id;
+      const previousId = previousFirstId.current;
+      setNewEntryId(
+        firstId !== undefined &&
+          previousId !== undefined &&
+          firstId > previousId
+          ? firstId
+          : undefined
+      );
+      previousFirstId.current = firstId;
+      setHistory(next);
+    };
+    socket.on("history", onHistory);
+    if (socket.connected) socket.emit("requestState");
+    return () => {
+      socket.off("history", onHistory);
+    };
+  }, []);
+
+  return { history, newEntryId };
+}

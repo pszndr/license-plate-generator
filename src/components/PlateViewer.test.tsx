@@ -48,7 +48,7 @@ describe("PlateViewer", () => {
 
   it("shows the background color sent with each generated plate", async () => {
     const { container } = render(<PlateViewer />);
-    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/settings"));
     const viewer = container.querySelector<HTMLElement>(".plate-viewer")!;
 
     act(() => {
@@ -107,45 +107,5 @@ describe("PlateViewer", () => {
 
     expect(await screen.findByText("01/02/2030, 03:04:05 AM UTC")).toBeTruthy();
     expect(document.documentElement.lang).toBe("en-US");
-  });
-
-  it("does not replace a newly generated plate with a stale API response", async () => {
-    let respond: (value: Response) => void = () => {};
-    const latestFetch = new Promise<Response>(resolve => {
-      respond = resolve;
-    });
-    vi.mocked(fetch).mockImplementation((url: RequestInfo | URL) =>
-      String(url) === "/api/latest"
-        ? latestFetch
-        : Promise.resolve(
-            new Response(
-              JSON.stringify({
-                formats: [],
-                languages: [],
-                language: "pt-BR",
-                weights: {}
-              })
-            )
-          )
-    );
-    render(<PlateViewer />);
-
-    act(() => {
-      socket.handlers.get("generate")?.({
-        plate: "NEW 123",
-        country: "BRASIL"
-      });
-    });
-    await act(async () => {
-      respond(
-        new Response(
-          JSON.stringify({
-            latestPlate: { plate: "OLD 123", country: "BRASIL" }
-          })
-        )
-      );
-    });
-
-    expect(screen.getByText("NEW 123")).toBeTruthy();
   });
 });

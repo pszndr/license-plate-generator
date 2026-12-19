@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import PlateFormats from "./PlateFormats.ts";
-import { createPlateGenerator } from "./plates.ts";
+import { createDuplicateGuard, createPlateGenerator } from "./plates.ts";
+import type { GeneratedPlate } from "./plates.ts";
 
 describe("createPlateGenerator", () => {
   afterEach(() => {
@@ -72,5 +73,46 @@ describe("createPlateGenerator", () => {
     const generate = createPlateGenerator(["UY"], { UY: 100 });
     const { backgroundColor } = generate();
     expect(backgroundColor).toMatch(/^hsl\(\d+, 65%, 82%\)$/);
+  });
+
+  it("never generates the same plate twice in a row", () => {
+    const generate = createPlateGenerator(["UY"], { UY: 100 });
+    let previous = "";
+    for (let i = 0; i < 500; i++) {
+      const { plate } = generate();
+      expect(plate).not.toBe(previous);
+      previous = plate;
+    }
+  });
+});
+
+describe("createDuplicateGuard", () => {
+  const plate = (text: string): GeneratedPlate => ({
+    plate: text,
+    country: "TEST",
+    code: "TT",
+    backgroundColor: "hsl(0, 65%, 82%)"
+  });
+
+  it("never returns the same plate twice in a row", () => {
+    const sequence = [plate("A"), plate("A"), plate("B")];
+    let i = 0;
+    const guarded = createDuplicateGuard(() => sequence[i++]);
+    expect(guarded().plate).toBe("A");
+    expect(guarded().plate).toBe("B");
+  });
+
+  it("avoids a seeded previous plate", () => {
+    const sequence = [plate("Z"), plate("W")];
+    let i = 0;
+    const guarded = createDuplicateGuard(() => sequence[i++], "Z");
+    expect(guarded().plate).toBe("W");
+  });
+
+  it("gives up and terminates when the retry cap is exhausted", () => {
+    const generateOne = vi.fn(() => plate("Z"));
+    const guarded = createDuplicateGuard(generateOne, "Z");
+    expect(guarded().plate).toBe("Z");
+    expect(generateOne).toHaveBeenCalledTimes(11);
   });
 });
