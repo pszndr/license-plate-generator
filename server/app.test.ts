@@ -76,7 +76,13 @@ describe("createApp", () => {
     const client = connect(baseUrl, { autoConnect: false });
     clients.push(client);
     const received: Record<string, unknown[]> = {};
-    for (const event of ["generate", "serverTime", "settings", "history"]) {
+    for (const event of [
+      "generate",
+      "serverTime",
+      "settings",
+      "history",
+      "nextPlateAt"
+    ]) {
       received[event] = [];
       client.on(event, payload => received[event].push(payload));
     }
@@ -108,6 +114,26 @@ describe("createApp", () => {
     expect(history).toHaveLength(1);
     expect(typeof history[0].id).toBe("number");
     expect(history[0].plate).toBe(generated.plate);
+  });
+
+  it("stamps each history entry with the time its plate was generated", async () => {
+    await putSettings({ interval: 1 });
+    const { client, received } = connectClient();
+    client.connect();
+    await waitFor(() => snapshotComplete(received));
+
+    const [startup] = received.history[0] as { generatedAt: string }[];
+    expect(Math.abs(Date.now() - Date.parse(startup.generatedAt))).toBeLessThan(
+      5000
+    );
+
+    timersApi.advance(1000);
+    await waitFor(() => received.history.length === 2);
+    const [latest, older] = received.history[1] as { generatedAt: string }[];
+    expect(Date.parse(latest.generatedAt)).toBeGreaterThanOrEqual(
+      Date.parse(older.generatedAt)
+    );
+    expect(older.generatedAt).toBe(startup.generatedAt);
   });
 
   it("re-sends the snapshot on requestState", async () => {
@@ -156,6 +182,46 @@ describe("createApp", () => {
 
     timersApi.advance(1000);
     await waitFor(() => received.generate.length === 2);
+  });
+
+  it("tells clients when the next plate is due, on connect and after each plate", async () => {
+    await putSettings({ interval: 10 });
+    const { client, received } = connectClient();
+    client.connect();
+    await waitFor(() => snapshotComplete(received));
+
+    const [first] = received.nextPlateAt as {
+      at: string;
+      intervalSeconds: number;
+    }[];
+    expect(first.intervalSeconds).toBe(10);
+    expect(Date.parse(first.at) - Date.now()).toBeGreaterThan(9000);
+    expect(Date.parse(first.at) - Date.now()).toBeLessThanOrEqual(10000);
+
+    timersApi.advance(10000);
+    await waitFor(() => received.nextPlateAt.length === 2);
+    const [, second] = received.nextPlateAt as {
+      at: string;
+      intervalSeconds: number;
+    }[];
+    expect(Date.parse(second.at) - Date.now()).toBeGreaterThan(9000);
+    expect(Date.parse(second.at) - Date.now()).toBeLessThanOrEqual(10000);
+  });
+
+  it("tells clients the new due time when the interval changes", async () => {
+    const { client, received } = connectClient();
+    client.connect();
+    await waitFor(() => snapshotComplete(received));
+
+    expect((await putSettings({ interval: 10 })).status).toBe(200);
+    await waitFor(() => received.nextPlateAt.length === 2);
+    const [, changed] = received.nextPlateAt as {
+      at: string;
+      intervalSeconds: number;
+    }[];
+    expect(changed.intervalSeconds).toBe(10);
+    expect(Date.parse(changed.at) - Date.now()).toBeGreaterThan(9000);
+    expect(Date.parse(changed.at) - Date.now()).toBeLessThanOrEqual(10000);
   });
 
   it("sends the clock every second only while clients are connected", async () => {

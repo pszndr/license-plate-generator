@@ -37,3 +37,30 @@
 .icon-button.settings-button:hover {
   background: rgba(0, 0, 0, 0.08);
 }
+
+.plate-viewer-footer {
+  position: absolute;
+  bottom: 1rem;
+  left: 0;
+  width: 100%;
+  padding: 0 1rem;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.plate-controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.icon-button.pause-button {
+  color: #222;
+}
+
+.icon-button.pause-button:hover {
+  background: rgba(255, 255, 255, 0.6);
+}

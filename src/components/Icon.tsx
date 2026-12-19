@@ -4,6 +4,8 @@ import "./Icon.css";
 
 const PATHS = {
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  pause: <path d="M9 5v14M15 5v14" />,
+  play: <path d="M7 4l13 8-13 8z" />,
   settings: (
     <>
       <circle cx="12" cy="12" r="3" />

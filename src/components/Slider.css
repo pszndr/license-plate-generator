@@ -32,13 +32,13 @@
   border-radius: 50%;
   background: var(--color-primary);
   border-radius: 2px;
-  border: 2px solid green;
+  border: 2px solid hsl(from var(--color-primary) h s calc(l - 20));
 }
 
 .slider-input::-moz-range-thumb {
   background: var(--color-primary);
   border-radius: 2px;
-  border: 2px solid green;
+  border: 2px solid hsl(from var(--color-primary) h s calc(l - 20));
 }
 
 .slider-input:focus-visible {

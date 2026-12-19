@@ -5,10 +5,14 @@ import "./PlateHistory.css";
 
 export default function PlateHistory({
   history,
-  newEntryId
+  newEntryId,
+  selectedId,
+  onSelect
 }: {
   history: PlateHistoryEntry[];
   newEntryId?: number;
+  selectedId?: number;
+  onSelect?: (entry: PlateHistoryEntry) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -16,14 +20,23 @@ export default function PlateHistory({
       {history.map(entry => (
         <li
           key={entry.id}
-          className={
-            entry.id === newEntryId
-              ? "plate-history-item plate-history-item--new"
-              : "plate-history-item"
-          }
+          className={[
+            "plate-history-item",
+            entry.id === newEntryId && "plate-history-item--new",
+            entry.id === selectedId && "plate-history-item--selected"
+          ]
+            .filter(Boolean)
+            .join(" ")}
         >
-          <span className="plate-history-plate">{entry.plate}</span>{" "}
-          <span className="plate-history-code">{entry.code}</span>
+          <button
+            type="button"
+            className="plate-history-button"
+            aria-current={entry.id === selectedId ? "true" : undefined}
+            onClick={() => onSelect?.(entry)}
+          >
+            <span className="plate-history-plate">{entry.plate}</span>{" "}
+            <span className="plate-history-code">{entry.code}</span>
+          </button>
         </li>
       ))}
     </ul>

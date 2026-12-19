@@ -30,7 +30,7 @@ const API_PREFIX = "/api";
 const HISTORY_LIMIT = 20;
 const clientDir = path.resolve(import.meta.dirname, "../dist");
 
-type HistoryEntry = GeneratedPlate & { id: number };
+type HistoryEntry = GeneratedPlate & { id: number; generatedAt: string };
 
 export type AppTimers = {
   setInterval: (callback: () => void, ms: number) => unknown;
@@ -58,7 +58,11 @@ export function createApp({
   const plateHistory = createPlateHistory<HistoryEntry>(HISTORY_LIMIT);
   let nextHistoryId = 1;
   const addToHistory = (plate: GeneratedPlate) => {
-    plateHistory.add({ ...plate, id: nextHistoryId++ });
+    plateHistory.add({
+      ...plate,
+      id: nextHistoryId++,
+      generatedAt: new Date().toISOString()
+    });
   };
   addToHistory(latestPlate);
 
@@ -105,6 +109,7 @@ export function createApp({
     socket.emit("serverTime", serverTime());
     socket.emit("settings", settingsPayload());
     socket.emit("history", plateHistory.all());
+    socket.emit("nextPlateAt", nextPlate);
   }
 
   io.on("connection", socket => {
@@ -201,6 +206,16 @@ export function createApp({
   app.use(errorHandler);
 
   let generationTimer: unknown;
+  // Clients count down to this instant, so they all show the same time left.
+  let nextPlate = { at: "", intervalSeconds: 0 };
+
+  function planNextPlate() {
+    nextPlate = {
+      at: new Date(Date.now() + settings.interval * 1000).toISOString(),
+      intervalSeconds: settings.interval
+    };
+    io.emit("nextPlateAt", nextPlate);
+  }
 
   // Restarts the timer so a new interval takes effect from the moment it is saved.
   function scheduleGeneration() {
@@ -211,7 +226,9 @@ export function createApp({
       io.emit("generate", latestPlate);
       io.emit("history", plateHistory.all());
       io.emit("serverTime", serverTime());
+      planNextPlate();
     }, settings.interval * 1000);
+    planNextPlate();
   }
 
   scheduleGeneration();

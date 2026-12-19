@@ -1,38 +1,82 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useLatestPlate } from "../hooks/useLatestPlate.ts";
+import {
+  useLatestPlate,
+  type NextPlate,
+  type ServerClock
+} from "../hooks/useLatestPlate.ts";
 import { usePlateHistory } from "../hooks/usePlateHistory.ts";
+import type { LatestPlate, PlateHistoryEntry } from "../api.ts";
 import { formatServerTime } from "../serverTime.ts";
+import CountdownRing from "./CountdownRing.tsx";
 import Plate from "./Plate.tsx";
 import PlateHistory from "./PlateHistory.tsx";
 import IconButton from "./IconButton.tsx";
 import SettingsDrawer from "./SettingsDrawer.tsx";
 import "./PlateViewer.css";
 
+// Set while paused. Each browser keeps its own copy, so pausing never reaches the server.
+type Screen = LatestPlate & {
+  serverClock: ServerClock;
+  history: PlateHistoryEntry[];
+  nextPlate: NextPlate | null;
+  selectedId?: number;
+};
+
 export default function PlateViewer() {
   const { t, i18n } = useTranslation();
-  const { plate, country, code, backgroundColor, serverClock } =
+  const { plate, country, code, backgroundColor, serverClock, nextPlate } =
     useLatestPlate();
   const { history, newEntryId } = usePlateHistory();
+  const [paused, setPaused] = useState<Screen | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
+  const live: Screen = {
+    plate,
+    country,
+    code,
+    backgroundColor,
+    serverClock,
+    history,
+    nextPlate
+  };
+  const shown = paused ?? live;
+
   useEffect(() => {
-    document.title = plate || t("licensePlateGenerator");
-  }, [plate, t]);
+    document.title = shown.plate || t("licensePlateGenerator");
+  }, [shown.plate, t]);
 
   const serverTime =
-    serverClock.status === "connected"
-      ? formatServerTime(serverClock, i18n.language)
+    shown.serverClock.status === "connected"
+      ? formatServerTime(shown.serverClock, i18n.language)
       : t(
-          serverClock.status === "connecting"
+          shown.serverClock.status === "connecting"
             ? "connectingToServer"
             : "serverTimeUnavailable"
         );
 
+  const selectEntry = (entry: PlateHistoryEntry) =>
+    setPaused({
+      plate: entry.plate,
+      country: entry.country,
+      code: entry.code,
+      backgroundColor: entry.backgroundColor,
+      serverClock:
+        shown.serverClock.status === "connected"
+          ? { ...shown.serverClock, instant: entry.generatedAt }
+          : shown.serverClock,
+      history: shown.history,
+      nextPlate: shown.nextPlate,
+      selectedId: entry.id
+    });
+
   return (
-    <div className="plate-viewer" style={{ backgroundColor }}>
+    <div
+      className="plate-viewer"
+      style={{ backgroundColor: shown.backgroundColor }}
+    >
       <div className="server-time">{serverTime}</div>
       <IconButton
         icon="settings"
@@ -43,8 +87,28 @@ export default function PlateViewer() {
         onClick={() => setSettingsOpen(true)}
       />
       <SettingsDrawer open={settingsOpen} onClose={closeSettings} />
-      <Plate plate={plate} country={country} code={code} />
-      <PlateHistory history={history} newEntryId={newEntryId} />
+      <Plate plate={shown.plate} country={shown.country} code={shown.code} />
+      <div className="plate-viewer-footer">
+        <div className="plate-controls">
+          <CountdownRing
+            nextPlate={shown.nextPlate}
+            label={t("nextPlateIn")}
+            paused={paused !== null}
+          />
+          <IconButton
+            icon={paused ? "play" : "pause"}
+            label={t(paused ? "resumeUpdates" : "pauseUpdates")}
+            className="pause-button"
+            onClick={() => setPaused(paused ? null : live)}
+          />
+        </div>
+        <PlateHistory
+          history={shown.history}
+          newEntryId={paused ? undefined : newEntryId}
+          selectedId={paused?.selectedId}
+          onSelect={selectEntry}
+        />
+      </div>
     </div>
   );
 }

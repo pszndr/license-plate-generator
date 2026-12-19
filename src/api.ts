@@ -5,7 +5,10 @@ export type LatestPlate = {
   backgroundColor: string;
 };
 
-export type PlateHistoryEntry = LatestPlate & { id: number };
+export type PlateHistoryEntry = LatestPlate & {
+  id: number;
+  generatedAt: string;
+};
 
 export type SettingsPayload = {
   formats: string[];

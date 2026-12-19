@@ -1,0 +1,21 @@
+.countdown-ring {
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  transform: rotate(-90deg);
+}
+
+.countdown-ring-track,
+.countdown-ring-progress {
+  fill: none;
+  stroke-width: 5;
+}
+
+.countdown-ring-track {
+  stroke: rgba(0, 0, 0, 0.15);
+}
+
+.countdown-ring-progress {
+  stroke: #222;
+  stroke-linecap: round;
+}

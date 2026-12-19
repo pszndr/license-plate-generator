@@ -27,7 +27,8 @@ const entry = (id: number): PlateHistoryEntry => ({
   plate: `P${id}`,
   code: "BR",
   country: "BRASIL",
-  backgroundColor: "hsl(0, 65%, 82%)"
+  backgroundColor: "hsl(0, 65%, 82%)",
+  generatedAt: "2030-01-02T03:04:05Z"
 });
 const send = (...ids: number[]) =>
   act(() => socket.handlers.get("history")?.(ids.map(entry)));
