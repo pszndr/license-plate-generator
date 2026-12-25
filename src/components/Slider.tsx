@@ -50,6 +50,8 @@ export default function Slider({
         value={current}
         onChange={event => setDragValue(Number(event.target.value))}
         onPointerUp={commit}
+        // The browser took the gesture over (e.g. to scroll), so drop the drag.
+        onPointerCancel={() => setDragValue(null)}
         onKeyUp={commit}
         onBlur={commit}
       />

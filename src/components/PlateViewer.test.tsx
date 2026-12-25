@@ -189,6 +189,34 @@ describe("PlateViewer", () => {
     ).toBe("0");
   });
 
+  it("cannot pause before the first plate arrives", () => {
+    render(<PlateViewer />);
+    const pause = () =>
+      screen.getByRole<HTMLButtonElement>("button", {
+        name: "Pausar atualizações"
+      });
+    expect(pause().disabled).toBe(true);
+
+    send("generate", { plate: "ABC 123", country: "BRASIL", code: "BR" });
+    expect(pause().disabled).toBe(false);
+  });
+
+  it("does not replay the new-entry animation on resume", () => {
+    render(<PlateViewer />);
+    send("generate", { plate: "DEF 456", country: "BRASIL", code: "BR" });
+    send("history", [plateEntry(1, "ABC 123", "hsl(120, 65%, 82%)")]);
+    send("history", [plateEntry(2, "DEF 456", "hsl(0, 65%, 82%)")]);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Pausar atualizações" })
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retomar atualizações" })
+    );
+
+    expect(document.querySelector(".plate-history-item--new")).toBeNull();
+  });
+
   it("does not replay the new-entry animation while paused", () => {
     render(<PlateViewer />);
     send("generate", {
@@ -393,6 +421,7 @@ describe("PlateViewer", () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     vi.setSystemTime(new Date("2030-01-02T03:04:00Z"));
     render(<PlateViewer />);
+    send("generate", { plate: "ABC 123", country: "BRASIL", code: "BR" });
     send("nextPlateAt", { at: "2030-01-02T03:04:10Z", intervalSeconds: 10 });
     const ring = screen.getByRole("progressbar");
 
@@ -450,6 +479,7 @@ describe("PlateViewer", () => {
 
   it("does not mark an entry as selected when pausing on the latest plate", () => {
     render(<PlateViewer />);
+    send("generate", { plate: "ABC 123", country: "BRASIL", code: "BR" });
     send("history", [plateEntry(1, "ABC 123", "hsl(120, 65%, 82%)")]);
 
     fireEvent.click(

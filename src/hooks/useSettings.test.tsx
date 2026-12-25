@@ -16,9 +16,8 @@ vi.mock("../api.ts", async importOriginal => ({
   fetchSettings: api.fetchSettings,
   updateSettings: api.updateSettings
 }));
-vi.mock("../socket.ts", () => ({
-  getSocket: () => ({ on: vi.fn(), off: vi.fn() })
-}));
+const socket = vi.hoisted(() => ({ on: vi.fn(), off: vi.fn() }));
+vi.mock("../socket.ts", () => ({ getSocket: () => socket }));
 
 const serverState: SettingsPayload = {
   formats: [],
@@ -89,6 +88,58 @@ describe("useSettings token flow", () => {
     expect(api.updateSettings).toHaveBeenCalledTimes(1);
     expect(result.current.error).toBe("Could not save settings");
     expect(result.current.settings?.interval).toBe(5);
+  });
+
+  it("keeps the token and shows the real error when the retry is invalid", async () => {
+    api.updateSettings
+      .mockRejectedValueOnce(new SettingsAuthError())
+      .mockRejectedValueOnce(new Error("Too many settings updates"));
+    vi.mocked(window.prompt).mockReturnValue("s3cret");
+    const { result } = await setup();
+
+    await act(() => result.current.saveInterval(10));
+
+    expect(sessionStorage.getItem("settingsToken")).toBe("s3cret");
+    expect(result.current.error).toBe("Too many settings updates");
+  });
+
+  it("keeps a pending change over broadcasts and other failures", async () => {
+    let finish = () => {};
+    api.updateSettings
+      .mockReturnValueOnce(new Promise<void>(resolve => (finish = resolve)))
+      .mockRejectedValueOnce(new Error("nope"));
+    const { result } = await setup();
+    const broadcast = socket.on.mock.calls.at(-1)![1];
+
+    let first: Promise<void>;
+    act(() => {
+      first = result.current.saveInterval(10);
+    });
+    act(() => broadcast({ ...serverState, language: "es" }));
+    expect(result.current.settings?.interval).toBe(10);
+    await act(() => result.current.saveClockOnPlateChange(true));
+    expect(result.current.settings?.interval).toBe(10);
+    expect(result.current.settings?.clockOnPlateChange).toBe(false);
+
+    act(() => broadcast({ ...serverState, interval: 10 }));
+    await act(async () => {
+      finish();
+      await first;
+    });
+    expect(result.current.settings?.interval).toBe(10);
+  });
+
+  it("ignores a first fetch that resolves after a newer broadcast", async () => {
+    let resolve: (value: SettingsPayload) => void = () => {};
+    api.fetchSettings.mockReturnValue(
+      new Promise<SettingsPayload>(done => (resolve = done))
+    );
+    const { result } = await setup();
+
+    act(() => socket.on.mock.calls.at(-1)![1]({ ...serverState, interval: 9 }));
+    await act(async () => resolve(serverState));
+
+    expect(result.current.settings?.interval).toBe(9);
   });
 
   it("shows the translated error and reverts when the retry fails", async () => {

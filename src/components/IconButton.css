@@ -17,6 +17,11 @@
   background: var(--color-surface-raised);
 }
 
+.icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .icon-button:focus-visible {
   outline: var(--focus-ring);
 }

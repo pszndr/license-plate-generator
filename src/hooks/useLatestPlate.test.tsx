@@ -61,6 +61,18 @@ describe("useLatestPlate", () => {
     expect(result.current.plate).toBe("XYZ 987");
   });
 
+  it("drops the next plate time on disconnect", () => {
+    const { result } = renderHook(() => useLatestPlate());
+    act(() =>
+      socket.handlers.get("nextPlateAt")?.({
+        at: "2030-01-02T03:04:05Z",
+        intervalSeconds: 5
+      })
+    );
+    act(() => socket.handlers.get("disconnect")?.());
+    expect(result.current.nextPlate).toBeNull();
+  });
+
   it("requests state when mounted on an already-connected socket", () => {
     socket.connected = true;
     socket.emit.mockImplementation(event => {

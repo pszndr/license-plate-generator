@@ -45,6 +45,15 @@ describe("Slider", () => {
     expect(onCommit).toHaveBeenCalledWith(9);
   });
 
+  it("drops the drag when the pointer is cancelled", () => {
+    const { input, onCommit } = setup();
+    fireEvent.change(input, { target: { value: "40" } });
+    fireEvent.pointerCancel(input);
+    fireEvent.blur(input);
+    expect(input.value).toBe("5");
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
   it("does not commit an unchanged value", () => {
     const { input, onCommit } = setup();
     fireEvent.change(input, { target: { value: "8" } });

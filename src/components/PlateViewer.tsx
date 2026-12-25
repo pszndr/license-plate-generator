@@ -30,6 +30,8 @@ export default function PlateViewer() {
     useLatestPlate();
   const { history, newEntryId } = usePlateHistory();
   const [paused, setPaused] = useState<Screen | null>(null);
+  // The entry that was newest on resume, so its animation is not replayed.
+  const [resumedEntryId, setResumedEntryId] = useState<number | undefined>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
@@ -99,12 +101,19 @@ export default function PlateViewer() {
             icon={paused ? "play" : "pause"}
             label={t(paused ? "resumeUpdates" : "pauseUpdates")}
             className="pause-button"
-            onClick={() => setPaused(paused ? null : live)}
+            // There is nothing to freeze until the first plate arrives.
+            disabled={!paused && !plate}
+            onClick={() => {
+              if (paused) setResumedEntryId(newEntryId);
+              setPaused(paused ? null : live);
+            }}
           />
         </div>
         <PlateHistory
           history={shown.history}
-          newEntryId={paused ? undefined : newEntryId}
+          newEntryId={
+            paused || newEntryId === resumedEntryId ? undefined : newEntryId
+          }
           selectedId={paused?.selectedId}
           onSelect={selectEntry}
         />

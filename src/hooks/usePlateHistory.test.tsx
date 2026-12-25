@@ -61,6 +61,14 @@ describe("usePlateHistory", () => {
     expect(result.current.history.map(item => item.id)).toEqual([2, 1]);
   });
 
+  it("does not flag the snapshot received after a reconnect", () => {
+    const { result } = renderHook(() => usePlateHistory());
+    send(1);
+    act(() => socket.handlers.get("connect")?.());
+    send(5, 4);
+    expect(result.current.newEntryId).toBeUndefined();
+  });
+
   it("flags only a genuinely new first entry", () => {
     const { result } = renderHook(() => usePlateHistory());
     send(1);

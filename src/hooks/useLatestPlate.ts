@@ -33,7 +33,11 @@ export function useLatestPlate(): LatestPlate & {
     const onGenerate = (next: LatestPlate) => setLatest(next);
     const onServerTime = (next: ServerTime) =>
       setServerClock({ status: "connected", ...next });
-    const onDisconnect = () => setServerClock({ status: "unavailable" });
+    const onDisconnect = () => {
+      setServerClock({ status: "unavailable" });
+      // Nothing is due while the server can't be reached.
+      setNextPlate(null);
+    };
     const onNextPlate = (next: NextPlate) => setNextPlate(next);
     socket.on("generate", onGenerate);
     socket.on("serverTime", onServerTime);

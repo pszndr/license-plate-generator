@@ -61,6 +61,25 @@ describe("Drawer", () => {
     );
   });
 
+  it("returns focus to the opener when closed", () => {
+    const view = (open: boolean) => (
+      <>
+        <button>opener</button>
+        <Drawer open={open} onClose={() => {}} title="T" closeLabel="Close">
+          x
+        </Drawer>
+      </>
+    );
+    const { rerender } = render(view(false));
+    const opener = screen.getByRole("button", { name: "opener" });
+    opener.focus();
+
+    rerender(view(true));
+    rerender(view(false));
+
+    expect(document.activeElement).toBe(opener);
+  });
+
   it("passes id to the dialog", () => {
     render(
       <Drawer id="d" open onClose={() => {}} title="T" closeLabel="Close">

@@ -28,9 +28,15 @@ export function usePlateHistory(): {
       previousFirstId.current = firstId;
       setHistory(next);
     };
+    // The first list after a (re)connection is a snapshot, not a new plate.
+    const onConnect = () => {
+      previousFirstId.current = undefined;
+    };
+    socket.on("connect", onConnect);
     socket.on("history", onHistory);
     if (socket.connected) socket.emit("requestState");
     return () => {
+      socket.off("connect", onConnect);
       socket.off("history", onHistory);
     };
   }, []);

@@ -23,9 +23,18 @@ export default function Drawer({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const titleId = `${id ?? "drawer"}-title`;
 
+  // Separate from the Escape listener so a new onClose never moves focus.
   useEffect(() => {
     if (!open) return;
+    const opener = document.activeElement;
     closeButtonRef.current?.focus();
+    return () => {
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
