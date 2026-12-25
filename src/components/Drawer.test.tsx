@@ -80,6 +80,36 @@ describe("Drawer", () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it("makes the rest of the page inert only while open", () => {
+    const view = (open: boolean) => (
+      <div>
+        <main>
+          <div>
+            <button>behind</button>
+            <Drawer open={open} onClose={() => {}} title="T" closeLabel="Close">
+              x
+            </Drawer>
+          </div>
+        </main>
+        <footer>outside</footer>
+      </div>
+    );
+    const { rerender, container } = render(view(false));
+    const behind = screen.getByRole("button", { name: "behind" });
+    const footer = container.querySelector("footer")!;
+
+    rerender(view(true));
+    expect(behind.hasAttribute("inert")).toBe(true);
+    expect(footer.hasAttribute("inert")).toBe(true);
+    for (const selector of ["aside", ".drawer-backdrop"]) {
+      expect(container.querySelector(selector)!.closest("[inert]")).toBeNull();
+    }
+
+    rerender(view(false));
+    expect(behind.hasAttribute("inert")).toBe(false);
+    expect(footer.hasAttribute("inert")).toBe(false);
+  });
+
   it("passes id to the dialog", () => {
     render(
       <Drawer id="d" open onClose={() => {}} title="T" closeLabel="Close">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import type { NextPlateDue } from "../../shared/protocol.ts";
 import type { LatestPlate } from "../api.ts";
 import { getSocket } from "../socket.ts";
 import type { ServerTime } from "../serverTime.ts";
@@ -10,7 +11,8 @@ export type ServerClock =
   | { status: "unavailable" }
   | ({ status: "connected" } & ServerTime);
 
-export type NextPlate = { at: string; intervalSeconds: number };
+// `deadline` is on this browser's clock.
+export type NextPlate = { deadline: number; intervalSeconds: number };
 
 export function useLatestPlate(): LatestPlate & {
   serverClock: ServerClock;
@@ -38,10 +40,11 @@ export function useLatestPlate(): LatestPlate & {
       // Nothing is due while the server can't be reached.
       setNextPlate(null);
     };
-    const onNextPlate = (next: NextPlate) => setNextPlate(next);
+    const onNextPlate = ({ remainingMs, intervalSeconds }: NextPlateDue) =>
+      setNextPlate({ deadline: Date.now() + remainingMs, intervalSeconds });
     socket.on("generate", onGenerate);
     socket.on("serverTime", onServerTime);
-    socket.on("nextPlateAt", onNextPlate);
+    socket.on("nextPlate", onNextPlate);
     socket.on("disconnect", onDisconnect);
     socket.on("connect_error", onDisconnect);
     if (socket.connected) socket.emit("requestState");
@@ -49,7 +52,7 @@ export function useLatestPlate(): LatestPlate & {
     return () => {
       socket.off("generate", onGenerate);
       socket.off("serverTime", onServerTime);
-      socket.off("nextPlateAt", onNextPlate);
+      socket.off("nextPlate", onNextPlate);
       socket.off("disconnect", onDisconnect);
       socket.off("connect_error", onDisconnect);
     };

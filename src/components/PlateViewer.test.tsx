@@ -46,6 +46,8 @@ const plateEntry = (
   generatedAt
 });
 
+const ringStyle = () =>
+  document.querySelector<SVGElement>(".countdown-ring-progress")!.style;
 const viewer = () => document.querySelector<HTMLElement>(".plate-viewer")!;
 const plateNumber = () =>
   document.querySelector(".plate-number")?.textContent ?? "";
@@ -149,7 +151,7 @@ describe("PlateViewer", () => {
     vi.setSystemTime(new Date("2030-01-02T03:04:00Z"));
     render(<PlateViewer />);
 
-    send("nextPlateAt", { at: "2030-01-02T03:04:04Z", intervalSeconds: 10 });
+    send("nextPlate", { remainingMs: 4000, intervalSeconds: 10 });
     const ring = screen.getByRole("progressbar");
     expect(ring.getAttribute("aria-valuemax")).toBe("10");
     expect(ring.getAttribute("aria-valuenow")).toBe("4");
@@ -165,10 +167,7 @@ describe("PlateViewer", () => {
     vi.setSystemTime(new Date("2030-01-02T03:04:00Z"));
     render(<PlateViewer />);
 
-    send("nextPlateAt", {
-      at: "2030-01-02T03:04:00.500Z",
-      intervalSeconds: 10
-    });
+    send("nextPlate", { remainingMs: 500, intervalSeconds: 10 });
 
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(
       "1"
@@ -180,13 +179,35 @@ describe("PlateViewer", () => {
     vi.setSystemTime(new Date("2030-01-02T03:04:00Z"));
     render(<PlateViewer />);
 
-    send("nextPlateAt", { at: "2030-01-02T03:04:30Z", intervalSeconds: 10 });
+    send("nextPlate", { remainingMs: 30000, intervalSeconds: 10 });
 
-    expect(
-      document
-        .querySelector(".countdown-ring-progress")!
-        .getAttribute("stroke-dashoffset")
-    ).toBe("0");
+    expect(ringStyle().animationDelay).toBe("0ms");
+  });
+
+  it("starts the ring part of the way through and freezes it while paused", () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    render(<PlateViewer />);
+    send("generate", { plate: "ABC 123", country: "BRASIL", code: "BR" });
+    send("nextPlate", { remainingMs: 7000, intervalSeconds: 10 });
+    expect(ringStyle().animationDelay).toBe("-3000ms");
+    expect(ringStyle().animationPlayState).toBe("running");
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Pausar atualizações" })
+    );
+    expect(ringStyle().animationDelay).toBe("-5000ms");
+    expect(ringStyle().animationPlayState).toBe("paused");
+  });
+
+  it("has a main landmark with a heading", () => {
+    render(<PlateViewer />);
+    expect(screen.getByRole("main")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Gerador de placas"
+    );
   });
 
   it("cannot pause before the first plate arrives", () => {
@@ -295,7 +316,7 @@ describe("PlateViewer", () => {
     vi.setSystemTime(new Date("2030-01-02T03:04:00Z"));
     render(<PlateViewer />);
 
-    send("nextPlateAt", { at: "2030-01-02T03:03:58Z", intervalSeconds: 10 });
+    send("nextPlate", { remainingMs: 0, intervalSeconds: 10 });
 
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(
       "0"
@@ -422,7 +443,7 @@ describe("PlateViewer", () => {
     vi.setSystemTime(new Date("2030-01-02T03:04:00Z"));
     render(<PlateViewer />);
     send("generate", { plate: "ABC 123", country: "BRASIL", code: "BR" });
-    send("nextPlateAt", { at: "2030-01-02T03:04:10Z", intervalSeconds: 10 });
+    send("nextPlate", { remainingMs: 10000, intervalSeconds: 10 });
     const ring = screen.getByRole("progressbar");
 
     fireEvent.click(

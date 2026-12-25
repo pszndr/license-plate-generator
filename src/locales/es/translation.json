@@ -15,9 +15,11 @@
   "resumeUpdates": "Reanudar actualizaciones",
   "secondsValue": "{{seconds}} s",
   "serverTimeUnavailable": "Hora del servidor no disponible",
+  "serverUnreachable": "No se pudo conectar con el servidor",
   "settings": "Configuración",
   "settingsSyncNotice": "Los cambios se aplican a todos los navegadores abiertos.",
   "settingsTokenPrompt": "Token de configuración:",
+  "tooManySettingsUpdates": "Demasiados cambios en poco tiempo. Vuelve a intentarlo más tarde.",
   "updateFrequency": "Frecuencia de actualización",
   "validation": {
     "clockOnPlateChangeNotBoolean": "clockOnPlateChange debe ser true o false",

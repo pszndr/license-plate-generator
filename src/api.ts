@@ -1,30 +1,18 @@
-export type LatestPlate = {
-  plate: string;
-  country: string;
-  code: string;
-  backgroundColor: string;
-};
+import type {
+  SettingsChanges,
+  SettingsPayload,
+  ValidationError
+} from "../shared/protocol.ts";
 
-export type PlateHistoryEntry = LatestPlate & {
-  id: number;
-  generatedAt: string;
-};
+export type {
+  PlateHistoryEntry,
+  SettingsChanges,
+  SettingsPayload
+} from "../shared/protocol.ts";
+export type { GeneratedPlate as LatestPlate } from "../shared/protocol.ts";
 
-export type SettingsPayload = {
-  formats: string[];
-  languages: string[];
-  language: string;
-  weights: Record<string, number>;
-  interval: number;
-  clockOnPlateChange: boolean;
-};
-
-export type SettingsChanges = {
-  weights?: Record<string, number>;
-  language?: string;
-  interval?: number;
-  clockOnPlateChange?: boolean;
-};
+// Saves run one at a time, so a request that never answers must not block them.
+const REQUEST_TIMEOUT_MS = 10_000;
 
 export async function fetchSettings(): Promise<SettingsPayload> {
   const response = await fetch("/api/settings");
@@ -34,17 +22,12 @@ export async function fetchSettings(): Promise<SettingsPayload> {
   return (await response.json()) as SettingsPayload;
 }
 
-export type SettingsValidationIssue = {
-  key: string;
-  values?: Record<string, string | number>;
-};
-
 // Carries a translation key from the server so the UI can show it in the
 // current language.
 export class SettingsValidationError extends Error {
-  readonly issue: SettingsValidationIssue;
+  readonly issue: ValidationError;
 
-  constructor(issue: SettingsValidationIssue) {
+  constructor(issue: ValidationError) {
     super(issue.key);
     this.name = "SettingsValidationError";
     this.issue = issue;
@@ -61,28 +44,39 @@ export class SettingsAuthError extends Error {
   }
 }
 
+// Any other rejection. The server's English text is not meant for the UI.
+export class SettingsRequestError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`Failed to save settings: ${status}`);
+    this.name = "SettingsRequestError";
+    this.status = status;
+  }
+}
+
 export async function updateSettings(
   changes: SettingsChanges,
   token?: string
-): Promise<void> {
+): Promise<SettingsPayload> {
   const response = await fetch("/api/settings", {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {})
     },
-    body: JSON.stringify(changes)
+    body: JSON.stringify(changes),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   });
   if (response.status === 401) throw new SettingsAuthError();
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as {
-      error?: string | SettingsValidationIssue;
+      error?: string | ValidationError;
     };
     if (typeof body.error === "object" && body.error !== null) {
       throw new SettingsValidationError(body.error);
     }
-    throw new Error(
-      body.error ?? `Failed to save settings: ${response.status}`
-    );
+    throw new SettingsRequestError(response.status);
   }
+  return (await response.json()) as SettingsPayload;
 }

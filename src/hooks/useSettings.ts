@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { Language } from "../../shared/limits.ts";
+import type { ValidationError } from "../../shared/protocol.ts";
 import {
   fetchSettings,
   SettingsAuthError,
+  SettingsRequestError,
   SettingsValidationError,
   updateSettings,
   type SettingsChanges,
@@ -24,43 +27,69 @@ function applyChanges(
   };
 }
 
+// Broadcasts and responses arrive in any order, so an older revision from the
+// same server never replaces a newer one.
+function latest(
+  current: SettingsPayload | null,
+  next: SettingsPayload
+): SettingsPayload {
+  return current &&
+    current.instanceId === next.instanceId &&
+    current.revision > next.revision
+    ? current
+    : next;
+}
+
+function describeError(error: unknown): ValidationError {
+  if (error instanceof SettingsValidationError) return error.issue;
+  if (error instanceof SettingsRequestError && error.status === 429) {
+    return { key: "tooManySettingsUpdates" };
+  }
+  if (
+    error instanceof SettingsRequestError ||
+    error instanceof SettingsAuthError
+  ) {
+    return { key: "couldNotSaveSettings" };
+  }
+  return { key: "serverUnreachable" };
+}
+
 export function useSettings() {
   const { t, i18n } = useTranslation();
   // What the server last reported, and the changes still being saved on top.
   const [confirmed, setConfirmed] = useState<SettingsPayload | null>(null);
   const [pending, setPending] = useState<SettingsChanges[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  // Lets a slow response detect that a newer broadcast arrived meanwhile.
-  const broadcasts = useRef(0);
+  // Kept untranslated so it follows a later language change.
+  const [error, setError] = useState<ValidationError | null>(null);
+  // Saves run one after another so the server applies them in the order made.
+  const queue = useRef(Promise.resolve());
   const settings = useMemo(
     () => confirmed && pending.reduce(applyChanges, confirmed),
     [confirmed, pending]
   );
 
+  const accept = useCallback((next: SettingsPayload) => {
+    setConfirmed(current => latest(current, next));
+  }, []);
+
   const refresh = useCallback(async () => {
-    const seen = broadcasts.current;
     try {
-      const next = await fetchSettings();
-      if (broadcasts.current === seen) setConfirmed(next);
+      accept(await fetchSettings());
     } catch (error) {
       console.error(error);
     }
-  }, []);
+  }, [accept]);
 
   useEffect(() => {
     // The server broadcasts every change, so each client follows the same settings.
     const socket = getSocket();
-    const onSettings = (next: SettingsPayload) => {
-      broadcasts.current++;
-      setConfirmed(next);
-    };
-    socket.on("settings", onSettings);
+    socket.on("settings", accept);
     void refresh();
 
     return () => {
-      socket.off("settings", onSettings);
+      socket.off("settings", accept);
     };
-  }, [refresh]);
+  }, [accept, refresh]);
 
   useEffect(() => {
     if (settings?.language && i18n.language !== settings.language) {
@@ -68,51 +97,47 @@ export function useSettings() {
     }
   }, [settings?.language, i18n]);
 
-  const save = useCallback(
+  const send = useCallback(
     async (changes: SettingsChanges) => {
-      setError(null);
-      setPending(previous => [...previous, changes]);
-      const seen = broadcasts.current;
       try {
-        try {
-          await updateSettings(
-            changes,
-            sessionStorage.getItem(TOKEN_KEY) ?? undefined
-          );
-        } catch (saveError) {
-          if (!(saveError instanceof SettingsAuthError)) throw saveError;
-          // Ask once; a second rejection is final so a wrong token cannot loop.
-          sessionStorage.removeItem(TOKEN_KEY);
-          const token = window.prompt(t("settingsTokenPrompt"));
-          if (!token) throw saveError;
-          sessionStorage.setItem(TOKEN_KEY, token);
-          await updateSettings(changes, token);
-        }
-        // A broadcast since the request started is newer than these changes.
-        if (broadcasts.current === seen) {
-          setConfirmed(previous => previous && applyChanges(previous, changes));
-        }
-      } catch (saveError) {
-        const generic = t("couldNotSaveSettings", "Could not save settings");
-        if (saveError instanceof SettingsAuthError) {
-          sessionStorage.removeItem(TOKEN_KEY);
-          setError(generic);
-        } else {
-          setError(
-            saveError instanceof SettingsValidationError
-              ? t(saveError.issue.key, saveError.issue.values ?? {})
-              : saveError instanceof Error
-                ? saveError.message
-                : generic
-          );
-        }
-        // The server may have applied the change even though the request failed.
-        void refresh();
-      } finally {
-        setPending(previous => previous.filter(other => other !== changes));
+        return await updateSettings(
+          changes,
+          sessionStorage.getItem(TOKEN_KEY) ?? undefined
+        );
+      } catch (error) {
+        if (!(error instanceof SettingsAuthError)) throw error;
+        // Ask once; a second rejection is final so a wrong token cannot loop.
+        sessionStorage.removeItem(TOKEN_KEY);
+        const token = window.prompt(t("settingsTokenPrompt"));
+        if (!token) throw error;
+        sessionStorage.setItem(TOKEN_KEY, token);
+        return await updateSettings(changes, token);
       }
     },
-    [t, refresh]
+    [t]
+  );
+
+  const save = useCallback(
+    (changes: SettingsChanges) => {
+      setError(null);
+      setPending(previous => [...previous, changes]);
+      queue.current = queue.current.then(async () => {
+        try {
+          accept(await send(changes));
+        } catch (saveError) {
+          if (saveError instanceof SettingsAuthError) {
+            sessionStorage.removeItem(TOKEN_KEY);
+          }
+          setError(describeError(saveError));
+          // The server may have applied the change even though the request failed.
+          void refresh();
+        } finally {
+          setPending(previous => previous.filter(other => other !== changes));
+        }
+      });
+      return queue.current;
+    },
+    [accept, send, refresh]
   );
 
   const saveWeights = useCallback(
@@ -120,7 +145,7 @@ export function useSettings() {
     [save]
   );
   const saveLanguage = useCallback(
-    (language: string) => save({ language }),
+    (language: Language) => save({ language }),
     [save]
   );
   const saveInterval = useCallback(
@@ -135,7 +160,7 @@ export function useSettings() {
 
   return {
     settings,
-    error,
+    error: error && t(error.key, error.values ?? {}),
     saveWeights,
     saveLanguage,
     saveInterval,

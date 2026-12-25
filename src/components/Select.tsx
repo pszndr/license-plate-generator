@@ -2,19 +2,19 @@ import { useId } from "react";
 
 import "./Select.css";
 
-type SelectProps = {
+type SelectProps<T extends string> = {
   label: string;
-  value: string;
-  options: { value: string; label: string }[];
-  onChange: (value: string) => void;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
 };
 
-export default function Select({
+export default function Select<T extends string>({
   label,
   value,
   options,
   onChange
-}: SelectProps) {
+}: SelectProps<T>) {
   const id = useId();
   return (
     <div className="select">
@@ -25,7 +25,7 @@ export default function Select({
         id={id}
         className="select-control"
         value={value}
-        onChange={event => onChange(event.target.value)}
+        onChange={event => onChange(event.target.value as T)}
       >
         {options.map(option => (
           <option key={option.value} value={option.value}>

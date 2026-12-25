@@ -4,6 +4,9 @@ import "./Slider.css";
 
 type SliderProps = {
   label: ReactNode;
+  // For when the visible label or readout is not enough on its own.
+  ariaLabel?: string;
+  formatValueText?: (value: number) => string;
   min: number;
   max: number;
   value: number;
@@ -17,6 +20,8 @@ type SliderProps = {
 // so a drag sends one update instead of one per pixel.
 export default function Slider({
   label,
+  ariaLabel,
+  formatValueText,
   min,
   max,
   value,
@@ -48,6 +53,8 @@ export default function Slider({
         max={max}
         step={step}
         value={current}
+        aria-label={ariaLabel}
+        aria-valuetext={formatValueText?.(current)}
         onChange={event => setDragValue(Number(event.target.value))}
         onPointerUp={commit}
         // The browser took the gesture over (e.g. to scroll), so drop the drag.

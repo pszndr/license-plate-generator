@@ -2,19 +2,20 @@
   flex: 1 1 auto;
   min-width: 0;
   margin: 0;
-  padding: 0;
+  /* Room for the selection outline, which scrolling would otherwise clip. */
+  padding: 4px;
   list-style: none;
   display: flex;
   justify-content: flex-start;
   gap: 0.5rem;
-  overflow-x: hidden;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 .plate-history-item {
   flex: 0 0 auto;
   overflow: hidden;
   white-space: nowrap;
-  padding: 0.35rem 0.75rem;
   border: 1px solid rgba(0, 0, 0, 0.2);
   border-radius: 0.5rem;
   background: rgba(255, 255, 255, 0.9);
@@ -25,13 +26,15 @@
 
 .plate-history-button {
   all: unset;
+  display: block;
   box-sizing: border-box;
+  padding: 0.35rem 0.75rem;
   cursor: pointer;
 }
 
 .plate-history-button:focus-visible {
   outline: 2px solid #222;
-  outline-offset: 2px;
+  outline-offset: -4px;
 }
 
 .plate-history-item--selected {
@@ -40,7 +43,7 @@
 }
 
 .plate-history-code {
-  opacity: 0.6;
+  opacity: 0.75;
   font-size: 0.8em;
 }
 
@@ -51,8 +54,6 @@
 @keyframes plate-history-enter {
   from {
     max-width: 0;
-    padding-left: 0;
-    padding-right: 0;
     opacity: 0;
   }
   to {

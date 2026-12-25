@@ -75,10 +75,11 @@ export default function PlateViewer() {
     });
 
   return (
-    <div
+    <main
       className="plate-viewer"
       style={{ backgroundColor: shown.backgroundColor }}
     >
+      <h1 className="visually-hidden">{t("licensePlateGenerator")}</h1>
       <div className="server-time">{serverTime}</div>
       <IconButton
         icon="settings"
@@ -118,6 +119,6 @@ export default function PlateViewer() {
           onSelect={selectEntry}
         />
       </div>
-    </div>
+    </main>
   );
 }

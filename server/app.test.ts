@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -23,7 +24,8 @@ function createFakeTimers() {
     },
     clearInterval: handle => {
       active.delete(handle as Timer);
-    }
+    },
+    now: () => now
   };
   const advance = (ms: number) => {
     const target = now + ms;
@@ -52,6 +54,8 @@ describe("createApp", () => {
   beforeEach(async () => {
     savedToken = process.env.SETTINGS_TOKEN;
     delete process.env.SETTINGS_TOKEN;
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     dir = mkdtempSync(path.join(tmpdir(), "plates-"));
     timersApi = createFakeTimers();
     instance = createApp({
@@ -69,6 +73,8 @@ describe("createApp", () => {
     rmSync(dir, { recursive: true, force: true });
     if (savedToken === undefined) delete process.env.SETTINGS_TOKEN;
     else process.env.SETTINGS_TOKEN = savedToken;
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   // Registers listeners before connecting so the initial snapshot is not missed.
@@ -81,7 +87,7 @@ describe("createApp", () => {
       "serverTime",
       "settings",
       "history",
-      "nextPlateAt"
+      "nextPlate"
     ]) {
       received[event] = [];
       client.on(event, payload => received[event].push(payload));
@@ -184,44 +190,53 @@ describe("createApp", () => {
     await waitFor(() => received.generate.length === 2);
   });
 
-  it("tells clients when the next plate is due, on connect and after each plate", async () => {
+  type Due = { remainingMs: number; intervalSeconds: number };
+
+  it("tells clients how long until the next plate, on connect and after each plate", async () => {
     await putSettings({ interval: 10 });
+    timersApi.advance(4000);
     const { client, received } = connectClient();
     client.connect();
     await waitFor(() => snapshotComplete(received));
+    expect(received.nextPlate[0]).toEqual({
+      remainingMs: 6000,
+      intervalSeconds: 10
+    });
 
-    const [first] = received.nextPlateAt as {
-      at: string;
-      intervalSeconds: number;
-    }[];
-    expect(first.intervalSeconds).toBe(10);
-    expect(Date.parse(first.at) - Date.now()).toBeGreaterThan(9000);
-    expect(Date.parse(first.at) - Date.now()).toBeLessThanOrEqual(10000);
-
-    timersApi.advance(10000);
-    await waitFor(() => received.nextPlateAt.length === 2);
-    const [, second] = received.nextPlateAt as {
-      at: string;
-      intervalSeconds: number;
-    }[];
-    expect(Date.parse(second.at) - Date.now()).toBeGreaterThan(9000);
-    expect(Date.parse(second.at) - Date.now()).toBeLessThanOrEqual(10000);
+    timersApi.advance(6000);
+    await waitFor(() => received.nextPlate.length === 2);
+    expect(received.nextPlate[1]).toEqual({
+      remainingMs: 10000,
+      intervalSeconds: 10
+    });
   });
 
-  it("tells clients the new due time when the interval changes", async () => {
+  it("counts a changed interval from the last plate", async () => {
     const { client, received } = connectClient();
     client.connect();
     await waitFor(() => snapshotComplete(received));
 
-    expect((await putSettings({ interval: 10 })).status).toBe(200);
-    await waitFor(() => received.nextPlateAt.length === 2);
-    const [, changed] = received.nextPlateAt as {
-      at: string;
-      intervalSeconds: number;
-    }[];
-    expect(changed.intervalSeconds).toBe(10);
-    expect(Date.parse(changed.at) - Date.now()).toBeGreaterThan(9000);
-    expect(Date.parse(changed.at) - Date.now()).toBeLessThanOrEqual(10000);
+    for (const interval of [10, 11, 10]) {
+      timersApi.advance(3000);
+      await putSettings({ interval });
+    }
+    await waitFor(() => received.nextPlate.length === 4);
+    expect((received.nextPlate as Due[]).at(-1)!.remainingMs).toBe(1000);
+
+    timersApi.advance(1000);
+    await waitFor(() => received.generate.length === 2);
+  });
+
+  it("generates at once when the new interval has already passed", async () => {
+    await putSettings({ interval: 60 });
+    const { client, received } = connectClient();
+    client.connect();
+    await waitFor(() => snapshotComplete(received));
+
+    timersApi.advance(30000);
+    await putSettings({ interval: 5 });
+    timersApi.advance(0);
+    await waitFor(() => received.generate.length === 2);
   });
 
   it("sends the clock every second only while clients are connected", async () => {
@@ -247,9 +262,233 @@ describe("createApp", () => {
     await waitFor(() => snapshotComplete(received));
 
     timersApi.advance(1000);
+    await new Promise(resolve => setTimeout(resolve, 50));
     expect(received.serverTime).toHaveLength(1);
 
     timersApi.advance(4000);
     await waitFor(() => received.serverTime.length === 2);
+  });
+
+  function statusFor(host: string, route = "/api/settings") {
+    return new Promise<number | undefined>((resolve, reject) => {
+      http
+        .get(`${baseUrl}${route}`, { headers: { Host: host } }, res => {
+          res.resume();
+          resolve(res.statusCode);
+        })
+        .on("error", reject);
+    });
+  }
+
+  it("does not ask browsers to upgrade to HTTPS, so plain HTTP on a LAN works", async () => {
+    const response = await fetch(`${baseUrl}/api/settings`);
+    expect(response.headers.get("content-security-policy")).not.toContain(
+      "upgrade-insecure-requests"
+    );
+  });
+
+  it("rejects unknown Host names while no token is set", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const socketRoute = "/socket.io/?EIO=4&transport=polling";
+
+    expect(await statusFor("rebound.example.com")).toBe(403);
+    expect(await statusFor("rebound.example.com", socketRoute)).toBe(403);
+    expect(await statusFor("192.168.0.10:2000")).toBe(200);
+    expect(await statusFor("192.168.0.10:2000", socketRoute)).toBe(200);
+    warn.mockRestore();
+  });
+
+  // Replaces the running instance with one that reads the stubbed environment.
+  async function restart(clientDir?: string) {
+    instance.close();
+    instance = createApp({
+      clientDir,
+      settingsFile: path.join(dir, "settings.json"),
+      timers: timersApi.timers
+    });
+    await new Promise<void>(resolve => instance.server.listen(0, resolve));
+    baseUrl = `http://localhost:${(instance.server.address() as AddressInfo).port}`;
+  }
+
+  const logged = (method: "log" | "warn") =>
+    vi.mocked(console[method]).mock.calls.join("\n");
+
+  it("answers a burst of requestState with one snapshot now and one later", async () => {
+    const { client, received } = connectClient();
+    client.connect();
+    await waitFor(() => snapshotComplete(received));
+
+    for (let i = 0; i < 50; i++) client.emit("requestState");
+    await waitFor(() => snapshotComplete(received, 2));
+    await new Promise(resolve => setTimeout(resolve, 1200));
+
+    expect(received.history).toHaveLength(3);
+  });
+
+  function socketStatus(headers: Record<string, string>) {
+    return new Promise<number | undefined>((resolve, reject) => {
+      http
+        .get(
+          `${baseUrl}/socket.io/?EIO=4&transport=polling`,
+          { headers },
+          res => {
+            res.resume();
+            resolve(res.statusCode);
+          }
+        )
+        .on("error", reject);
+    });
+  }
+
+  it("accepts sockets from a listed origin when a proxy rewrites Host", async () => {
+    const headers = { Origin: "https://plates.example.com" };
+    expect(await socketStatus(headers)).toBe(403);
+    expect(logged("warn")).toContain("https://plates.example.com");
+
+    vi.stubEnv("ALLOWED_ORIGINS", "https://plates.example.com/");
+    await restart();
+    expect(await socketStatus(headers)).toBe(200);
+    expect(await socketStatus({ Origin: "https://evil.example.com" })).toBe(
+      403
+    );
+  });
+
+  function exhaustLimit(forwardedFor: string) {
+    return Promise.all(
+      Array.from({ length: 31 }, () =>
+        fetch(`${baseUrl}/api/settings`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Forwarded-For": forwardedFor
+          },
+          body: "{}"
+        }).then(response => response.status)
+      )
+    );
+  }
+
+  it("rate limits each forwarded client separately with TRUST_PROXY", async () => {
+    vi.stubEnv("TRUST_PROXY", "1");
+    await restart();
+
+    expect(await exhaustLimit("203.0.113.1")).toContain(429);
+    const other = await fetch(`${baseUrl}/api/settings`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Forwarded-For": "203.0.113.2"
+      },
+      body: JSON.stringify({ interval: 9 })
+    });
+
+    expect(other.status).toBe(200);
+    expect(logged("warn")).toContain("Rate limit reached for 203.0.113.1");
+    expect(logged("log")).toContain("Settings updated by 203.0.113.2");
+  });
+
+  it("logs rejected tokens without printing them", async () => {
+    vi.stubEnv("SETTINGS_TOKEN", "right-token");
+    await restart();
+
+    const response = await fetch(`${baseUrl}/api/settings`, {
+      method: "PUT",
+      headers: { Authorization: "Bearer wrong-token" }
+    });
+
+    expect(response.status).toBe(401);
+    expect(logged("warn")).toContain("Unauthorized settings update");
+    expect(logged("warn")).not.toContain("-token");
+  });
+
+  it("reports health", async () => {
+    const response = await fetch(`${baseUrl}/api/health`);
+    expect(await response.json()).toEqual({ status: "ok" });
+  });
+
+  it("numbers each settings change so clients can order them", async () => {
+    const read = async (response: Response) =>
+      (await response.json()) as { instanceId: string; revision: number };
+    const before = await read(await fetch(`${baseUrl}/api/settings`));
+    const after = await read(await putSettings({ interval: 9 }));
+
+    expect(after.instanceId).toBe(before.instanceId);
+    expect(after.revision).toBe(before.revision + 1);
+  });
+
+  it("rejects invalid updates with a translation key or a plain error", async () => {
+    const invalid = await putSettings({ interval: 0 });
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({
+      error: { key: "validation.intervalOutOfRange" }
+    });
+
+    const malformed = await fetch(`${baseUrl}/api/settings`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: "{"
+    });
+    expect(malformed.status).toBe(400);
+    expect(await malformed.json()).toEqual({ error: "Bad Request" });
+  });
+
+  it("keeps the old settings when they cannot be saved", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    // A directory where the temporary file goes makes the write fail.
+    mkdirSync(path.join(dir, "settings.json.tmp"));
+
+    expect((await putSettings({ interval: 9 })).status).toBe(500);
+    const current = await fetch(`${baseUrl}/api/settings`);
+    expect(await current.json()).toMatchObject({ interval: 5, revision: 0 });
+    expect(error).toHaveBeenCalled();
+  });
+
+  it("uses new weights from the next plate on", async () => {
+    const weights = { AR: 0, BO: 100, BR: 0, PY: 0, UY: 0 };
+    await putSettings({ weights });
+    const { client, received } = connectClient();
+    client.connect();
+    await waitFor(() => snapshotComplete(received));
+
+    timersApi.advance(5000);
+    await waitFor(() => received.generate.length === 2);
+    expect(received.generate[1]).toMatchObject({ code: "BO" });
+  });
+
+  it("answers unknown API routes and missing files with 404", async () => {
+    for (const route of ["/api/nope", "/assets/missing.js"]) {
+      expect((await fetch(`${baseUrl}${route}`)).status).toBe(404);
+    }
+  });
+
+  it("serves the built client, falling back to the page for app routes", async () => {
+    const clientDir = path.join(dir, "client");
+    mkdirSync(clientDir);
+    writeFileSync(path.join(clientDir, "index.html"), "<p>page</p>");
+    writeFileSync(path.join(clientDir, "app.js"), "script");
+    await restart(clientDir);
+
+    const text = async (route: string) =>
+      (await fetch(`${baseUrl}${route}`)).text();
+    expect(await text("/")).toBe("<p>page</p>");
+    expect(await text("/some/route")).toBe("<p>page</p>");
+    expect(await text("/app.js")).toBe("script");
+  });
+
+  it("says when the client has not been built", async () => {
+    await restart(path.join(dir, "missing"));
+
+    expect((await fetch(`${baseUrl}/`)).status).toBe(404);
+    expect(logged("warn")).toContain("npm run build");
+  });
+
+  it("sends security headers", async () => {
+    const { headers } = await fetch(`${baseUrl}/api/settings`);
+    expect(headers.get("content-security-policy")).toContain(
+      "default-src 'self'"
+    );
+    expect(headers.get("x-content-type-options")).toBe("nosniff");
+    expect(headers.get("x-powered-by")).toBeNull();
+    expect(headers.get("access-control-allow-origin")).toBeNull();
   });
 });

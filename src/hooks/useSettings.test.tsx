@@ -2,7 +2,12 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SettingsAuthError, type SettingsPayload } from "../api.ts";
+import {
+  SettingsAuthError,
+  SettingsRequestError,
+  SettingsValidationError,
+  type SettingsPayload
+} from "../api.ts";
 import i18next from "../i18n.ts";
 import { useSettings } from "./useSettings.ts";
 
@@ -20,6 +25,8 @@ const socket = vi.hoisted(() => ({ on: vi.fn(), off: vi.fn() }));
 vi.mock("../socket.ts", () => ({ getSocket: () => socket }));
 
 const serverState: SettingsPayload = {
+  instanceId: "server-1",
+  revision: 0,
   formats: [],
   languages: ["pt-BR", "es", "en-US"],
   language: "en-US",
@@ -51,7 +58,7 @@ describe("useSettings token flow", () => {
   it("prompts on 401, retries once with the token and stores it", async () => {
     api.updateSettings
       .mockRejectedValueOnce(new SettingsAuthError())
-      .mockResolvedValueOnce(undefined);
+      .mockResolvedValueOnce(serverState);
     vi.mocked(window.prompt).mockReturnValue("s3cret");
     const { result } = await setup();
 
@@ -69,7 +76,7 @@ describe("useSettings token flow", () => {
 
   it("sends the stored token without prompting", async () => {
     sessionStorage.setItem("settingsToken", "s3cret");
-    api.updateSettings.mockResolvedValue(undefined);
+    api.updateSettings.mockResolvedValue(serverState);
     const { result } = await setup();
 
     await act(() => result.current.saveInterval(10));
@@ -93,40 +100,108 @@ describe("useSettings token flow", () => {
   it("keeps the token and shows the real error when the retry is invalid", async () => {
     api.updateSettings
       .mockRejectedValueOnce(new SettingsAuthError())
-      .mockRejectedValueOnce(new Error("Too many settings updates"));
+      .mockRejectedValueOnce(new SettingsRequestError(429));
     vi.mocked(window.prompt).mockReturnValue("s3cret");
     const { result } = await setup();
 
     await act(() => result.current.saveInterval(10));
 
     expect(sessionStorage.getItem("settingsToken")).toBe("s3cret");
-    expect(result.current.error).toBe("Too many settings updates");
+    expect(result.current.error).toBe(
+      "Too many changes in a short time. Try again later."
+    );
   });
 
-  it("keeps a pending change over broadcasts and other failures", async () => {
-    let finish = () => {};
+  const at = (revision: number, changes: Partial<SettingsPayload>) => ({
+    ...serverState,
+    revision,
+    ...changes
+  });
+
+  const broadcast = (payload: SettingsPayload) =>
+    act(() => socket.on.mock.calls.at(-1)![1](payload));
+
+  it("sends saves one at a time, in order, keeping pending changes on screen", async () => {
+    let finish: (value: SettingsPayload) => void = () => {};
     api.updateSettings
-      .mockReturnValueOnce(new Promise<void>(resolve => (finish = resolve)))
-      .mockRejectedValueOnce(new Error("nope"));
+      .mockReturnValueOnce(
+        new Promise<SettingsPayload>(resolve => (finish = resolve))
+      )
+      .mockResolvedValueOnce(at(3, { interval: 20, language: "es" }));
     const { result } = await setup();
-    const broadcast = socket.on.mock.calls.at(-1)![1];
 
-    let first: Promise<void>;
-    act(() => {
-      first = result.current.saveInterval(10);
-    });
-    act(() => broadcast({ ...serverState, language: "es" }));
-    expect(result.current.settings?.interval).toBe(10);
-    await act(() => result.current.saveClockOnPlateChange(true));
-    expect(result.current.settings?.interval).toBe(10);
-    expect(result.current.settings?.clockOnPlateChange).toBe(false);
-
-    act(() => broadcast({ ...serverState, interval: 10 }));
+    let saves: Promise<void>;
     await act(async () => {
-      finish();
-      await first;
+      void result.current.saveInterval(10);
+      saves = result.current.saveInterval(20);
     });
-    expect(result.current.settings?.interval).toBe(10);
+    broadcast(at(1, { language: "es" }));
+    expect(api.updateSettings).toHaveBeenCalledTimes(1);
+    expect(result.current.settings?.interval).toBe(20);
+
+    await act(async () => {
+      finish(at(2, { interval: 10, language: "es" }));
+      await saves;
+    });
+    expect(api.updateSettings).toHaveBeenCalledTimes(2);
+    expect(result.current.settings?.interval).toBe(20);
+    expect(result.current.settings?.language).toBe("es");
+  });
+
+  it("prompts only once for saves made before the token was known", async () => {
+    api.updateSettings
+      .mockRejectedValueOnce(new SettingsAuthError())
+      .mockResolvedValue(serverState);
+    vi.mocked(window.prompt).mockReturnValue("s3cret");
+    const { result } = await setup();
+
+    await act(async () => {
+      void result.current.saveInterval(10);
+      await result.current.saveInterval(20);
+    });
+
+    expect(window.prompt).toHaveBeenCalledTimes(1);
+    expect(api.updateSettings).toHaveBeenLastCalledWith(
+      { interval: 20 },
+      "s3cret"
+    );
+  });
+
+  it("never replaces newer settings with older ones from the same server", async () => {
+    const { result } = await setup();
+
+    broadcast(at(2, { interval: 30 }));
+    broadcast(at(1, { interval: 10 }));
+    expect(result.current.settings?.interval).toBe(30);
+
+    broadcast(at(0, { instanceId: "server-2", interval: 7 }));
+    expect(result.current.settings?.interval).toBe(7);
+  });
+
+  it.each([
+    ["a network failure", new TypeError("x"), "Could not reach the server"],
+    ["a server error", new SettingsRequestError(500), "Could not save settings"]
+  ])("describes %s in the chosen language", async (_label, error, text) => {
+    api.updateSettings.mockRejectedValue(error);
+    const { result } = await setup();
+
+    await act(() => result.current.saveInterval(10));
+
+    expect(result.current.error).toBe(text);
+  });
+
+  it("translates an error again when the language changes", async () => {
+    api.updateSettings.mockRejectedValue(
+      new SettingsValidationError({ key: "validation.noActiveWeight" })
+    );
+    const { result } = await setup();
+    await act(() => result.current.saveInterval(10));
+    const english = result.current.error;
+
+    await broadcast(at(1, { language: "es" }));
+
+    expect(result.current.error).not.toBe(english);
+    expect(result.current.error).toContain("Al menos");
   });
 
   it("ignores a first fetch that resolves after a newer broadcast", async () => {
@@ -136,7 +211,13 @@ describe("useSettings token flow", () => {
     );
     const { result } = await setup();
 
-    act(() => socket.on.mock.calls.at(-1)![1]({ ...serverState, interval: 9 }));
+    act(() =>
+      socket.on.mock.calls.at(-1)![1]({
+        ...serverState,
+        revision: 1,
+        interval: 9
+      })
+    );
     await act(async () => resolve(serverState));
 
     expect(result.current.settings?.interval).toBe(9);

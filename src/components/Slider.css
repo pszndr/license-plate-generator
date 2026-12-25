@@ -20,7 +20,7 @@
   min-width: 0;
   height: 8px;
   border-radius: 4px;
-  background: #555;
+  background: var(--color-border);
   accent-color: var(--color-primary);
 }
 

@@ -61,11 +61,27 @@ describe("useLatestPlate", () => {
     expect(result.current.plate).toBe("XYZ 987");
   });
 
+  it("counts the time left from this browser's clock", () => {
+    vi.spyOn(Date, "now").mockReturnValue(1000);
+    const { result } = renderHook(() => useLatestPlate());
+    act(() =>
+      socket.handlers.get("nextPlate")?.({
+        remainingMs: 3000,
+        intervalSeconds: 5
+      })
+    );
+    expect(result.current.nextPlate).toEqual({
+      deadline: 4000,
+      intervalSeconds: 5
+    });
+    vi.restoreAllMocks();
+  });
+
   it("drops the next plate time on disconnect", () => {
     const { result } = renderHook(() => useLatestPlate());
     act(() =>
-      socket.handlers.get("nextPlateAt")?.({
-        at: "2030-01-02T03:04:05Z",
+      socket.handlers.get("nextPlate")?.({
+        remainingMs: 3000,
         intervalSeconds: 5
       })
     );

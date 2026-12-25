@@ -6,20 +6,24 @@ A simple generator for random license plates. Formats currently supported:
 
 A single Node.js app serves the React client and generates a plate every X seconds (set in the settings, default is 5), picking one of the selected formats (default is to use all supported). The plate is generated once on the server and pushed to every connected browser over a websocket, so all devices see the same plate. The current plate is sent to each client as soon as it connects; there is no REST endpoint for it.
 
-The 20 most recent plates are shown in a strip at the bottom of the screen, newest at the left. The history is kept in memory and resets when the server restarts.
+The 20 most recent plates are shown in a strip at the bottom of the screen, newest at the left; scroll the strip to reach older ones. The history is kept in memory and resets when the server restarts.
+
+A ring at the bottom left counts down to the next plate. The button beside it pauses this browser only, freezing the plate, clock and history; choosing a plate in the history shows it, with the time it was generated, and pauses. Generation carries on for everyone else.
 
 ### Settings
 
 The gear icon in the top-right corner opens a settings drawer. It has a language selector (Português (Brasil), Español, or English (US); default Português (Brasil)), an update frequency slider (1–60 seconds, default 5) that sets how often a new plate is generated, a checkbox that limits clock updates to new plates (on by default, so the clock only changes when a new plate is shown; when off it updates every second), and a probability weight for each plate format (0–100, default 100). A format's chance of being picked is its weight divided by the sum of all weights; a weight of 0 disables that format. At least one format must have a weight above 0.
 
-Settings are owned by the server, so every connected browser sees the same values and changes apply to all of them immediately. They are saved to `data/settings.json` and restored on restart. If that file is missing or invalid, the defaults are used.
+Settings are owned by the server, so every connected browser sees the same values and changes apply to all of them immediately. They are saved to `data/settings.json` and restored on restart. If that file is missing, the defaults are used. If it is partly invalid, each invalid value falls back to its default, the rest are kept, and the original file is copied to `data/settings.json.bad` (a file that cannot be read is moved there).
 
-The interface text and the clock use the chosen language. Translations live in `src/locales/<language>/translation.json`; i18next is configured in `src/i18n.ts`.
+The interface text and the clock use the chosen language. Translations live in `src/locales/<language>/translation.json`; i18next is configured in `src/i18n.ts`. The supported languages and the weight and interval limits are defined in `shared/limits.ts`, and the REST and socket types in `shared/protocol.ts`, used by both server and client.
 
-- `GET /api/settings`: returns `{ formats, languages, language, weights, interval, clockOnPlateChange }`.
-- `PUT /api/settings`: body may include `"language"` (one of `languages`), `"weights"`, `"interval"` (an integer from 1 to 60), and/or `"clockOnPlateChange"` (a boolean), e.g. `{ "language": "es", "interval": 10, "clockOnPlateChange": false, "weights": { "AR": 50, ... } }`. Returns the updated settings, `400` for an invalid update, or `401` when a token is configured and the request does not carry an accepted one. Updates are limited to 30 per minute per IP (`429` when exceeded).
+- `GET /api/settings`: returns `{ instanceId, revision, formats, languages, language, weights, interval, clockOnPlateChange }`. `revision` increases with each change made to the server process identified by `instanceId`, so clients can discard stale responses.
+- `PUT /api/settings`: body may include `"language"` (one of `languages`), `"weights"`, `"interval"` (an integer from 1 to 60), and/or `"clockOnPlateChange"` (a boolean), e.g. `{ "language": "es", "interval": 10, "clockOnPlateChange": false, "weights": { "AR": 50, ... } }`. Returns the updated settings, `400` for an invalid update, or `401` when a token is configured and the request does not carry an accepted one. Updates are limited to 30 per minute per client IP (`429` when exceeded); behind a reverse proxy, set `TRUST_PROXY` or all clients share one limit.
 
 **Security note:** `PUT /api/settings` is unauthenticated unless `SETTINGS_TOKEN` is set, so by default anyone who can reach the server can change the shared settings. With the token set, only requests that know it can. This is not network-level access control; restrict who can reach the server with a firewall or reverse proxy.
+
+While no token is set, the server also answers only to IP addresses, `localhost`, its own machine name, names without a dot, and `.localhost`, `.local` or `.home.arpa` names, and returns `403` for anything else. This stops websites from reaching it through DNS rebinding. If you use another domain (for example behind a reverse proxy), list it in `ALLOWED_HOSTS`, comma-separated: `ALLOWED_HOSTS=plates.example.com`.
 
 Each new plate gets a random pastel background, generated by the server so every connected browser shows the same one. The clock in
 the top-left corner displays the server's local date and time, including its
@@ -35,11 +39,13 @@ npm install
 
 ### Run in development
 
-Starts the Node server (with live-reloading) and the Vite dev server on http://localhost:5173 (`npm start` is an alias):
+Starts the Node server (with live-reloading) and the Vite dev server on http://localhost:5173:
 
 ```
 npm run dev
 ```
+
+`npm start` does the same.
 
 ### Run in production
 
@@ -52,7 +58,31 @@ node server/main.ts
 
 The server takes no command-line options; the update frequency and format weights are set in the settings drawer.
 
-The port can be changed with the `SERVER_PORT` environment variable.
+The server is configured with environment variables, all optional:
+
+| Variable                | Purpose                                                                                                                                                                                                         |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SERVER_PORT` or `PORT` | Port to listen on (default 2000). `SERVER_PORT` wins if both are set.                                                                                                                                           |
+| `SETTINGS_FILE`         | Where settings are saved (default `data/settings.json`).                                                                                                                                                        |
+| `SETTINGS_TOKEN`        | Token required to change settings (see below).                                                                                                                                                                  |
+| `ALLOWED_HOSTS`         | Extra host names to answer to while no token is set, comma-separated.                                                                                                                                           |
+| `ALLOWED_ORIGINS`       | Extra page origins allowed to open the websocket, comma-separated, e.g. `https://plates.example.com`. Only needed if a proxy rewrites `Host`.                                                                   |
+| `TRUST_PROXY`           | Number of reverse proxies in front of the server (usually `1`), or their addresses. Without it, all clients behind a proxy share one rate limit. Set it only behind a proxy, or clients can fake their address. |
+
+A reverse proxy should forward `Host` and `X-Forwarded-For` and pass websocket upgrades on `/socket.io/`. For nginx:
+
+```
+location / {
+  proxy_pass http://127.0.0.1:2000;
+  proxy_http_version 1.1;
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header Upgrade $http_upgrade;
+  proxy_set_header Connection "upgrade";
+}
+```
+
+`GET /api/health` returns `{ "status": "ok" }` for monitoring. The server logs startup, shutdown, settings changes and rejected requests to the console. `SIGINT` and `SIGTERM` shut it down cleanly.
 
 Set the optional `SETTINGS_TOKEN` environment variable to require `Authorization: Bearer <token>` on `PUT /api/settings`. The browser asks for the token once per tab. `GET` endpoints and the websocket stay open, so display devices need no token. An empty value is the same as unset.
 
@@ -68,3 +98,7 @@ npm test
 npm run typecheck
 npm run lint
 ```
+
+## Credits
+
+The plate font, `public/cargo2.woff2`, is CAR-GO 2.0 (2000) by www.anke-art.de, as recorded in its metadata. The file carries no license text, so its terms are not covered by this repository's license; confirm them with the author before redistributing.

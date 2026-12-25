@@ -28,6 +28,8 @@ const socket = vi.hoisted(() => {
 vi.mock("socket.io-client", () => ({ io: () => socket }));
 
 const payload = {
+  instanceId: "server-1",
+  revision: 0,
   formats: ["AR", "UY"],
   languages: ["pt-BR", "es", "en-US"],
   language: "pt-BR",
@@ -48,7 +50,17 @@ describe("SettingsDrawer", () => {
 
   beforeEach(() => {
     fetchMock = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
-      if (init?.method === "PUT") return Promise.resolve(jsonResponse({}));
+      if (init?.method === "PUT") {
+        const changes = JSON.parse(String(init.body));
+        return Promise.resolve(
+          jsonResponse({
+            ...payload,
+            ...changes,
+            weights: { ...payload.weights, ...changes.weights },
+            revision: 1
+          })
+        );
+      }
       return Promise.resolve(jsonResponse(payload));
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -82,12 +94,14 @@ describe("SettingsDrawer", () => {
     );
 
     fireEvent.pointerUp(slider);
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/settings",
-      expect.objectContaining({
-        method: "PUT",
-        body: JSON.stringify({ weights: { AR: 30 } })
-      })
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/settings",
+        expect.objectContaining({
+          method: "PUT",
+          body: JSON.stringify({ weights: { AR: 30 } })
+        })
+      )
     );
   });
 
@@ -108,12 +122,14 @@ describe("SettingsDrawer", () => {
     );
 
     fireEvent.pointerUp(slider);
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/settings",
-      expect.objectContaining({
-        method: "PUT",
-        body: JSON.stringify({ interval: 20 })
-      })
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/settings",
+        expect.objectContaining({
+          method: "PUT",
+          body: JSON.stringify({ interval: 20 })
+        })
+      )
     );
   });
 
@@ -126,12 +142,14 @@ describe("SettingsDrawer", () => {
 
     fireEvent.click(checkbox);
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/settings",
-      expect.objectContaining({
-        method: "PUT",
-        body: JSON.stringify({ clockOnPlateChange: false })
-      })
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/settings",
+        expect.objectContaining({
+          method: "PUT",
+          body: JSON.stringify({ clockOnPlateChange: false })
+        })
+      )
     );
   });
 
@@ -162,7 +180,9 @@ describe("SettingsDrawer", () => {
         language: "pt-BR",
         weights: { AR: 0, UY: 100 },
         interval: 5,
-        clockOnPlateChange: true
+        clockOnPlateChange: true,
+        instanceId: "server-1",
+        revision: 1
       });
     });
     expect(screen.getByText("0%")).toBeTruthy();
@@ -226,12 +246,14 @@ describe("SettingsDrawer", () => {
 
     fireEvent.change(select, { target: { value: "es" } });
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/settings",
-      expect.objectContaining({
-        method: "PUT",
-        body: JSON.stringify({ language: "es" })
-      })
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/settings",
+        expect.objectContaining({
+          method: "PUT",
+          body: JSON.stringify({ language: "es" })
+        })
+      )
     );
     expect(
       await screen.findByRole("button", { name: "Cerrar configuración" })
@@ -254,5 +276,42 @@ describe("SettingsDrawer", () => {
     expect((screen.getByLabelText("Language") as HTMLSelectElement).value).toBe(
       "en-US"
     );
+  });
+
+  it("names weight sliders by country and reads out values with units", async () => {
+    render(<SettingsDrawer open onClose={() => {}} />);
+    const slider = await screen.findByRole("slider", {
+      name: "Argentina (AR)"
+    });
+
+    expect(slider.getAttribute("aria-valuetext")).toBe("100, 50%");
+    expect(
+      screen
+        .getByRole("slider", { name: "Frequência de atualização" })
+        .getAttribute("aria-valuetext")
+    ).toBe("5 s");
+  });
+
+  it("shows save errors above every setting", async () => {
+    fetchMock.mockImplementation(
+      (_url: RequestInfo | URL, init?: RequestInit) =>
+        Promise.resolve(
+          init?.method === "PUT"
+            ? jsonResponse({ error: "Too many settings updates" }, 429)
+            : jsonResponse(payload)
+        )
+    );
+    render(<SettingsDrawer open onClose={() => {}} />);
+    const select = await screen.findByLabelText("Idioma");
+
+    fireEvent.change(select, { target: { value: "es" } });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe(
+      "Muitas alterações em pouco tempo. Tente novamente mais tarde."
+    );
+    expect(
+      alert.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 });

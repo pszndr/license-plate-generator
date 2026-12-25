@@ -1,4 +1,6 @@
 import {
+  chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -16,16 +18,14 @@ import {
   defaultSettings,
   defaultWeights,
   loadSettings,
-  MAX_INTERVAL,
-  MAX_WEIGHT,
-  saveSettings
+  saveSettings,
+  settingsWriteError
 } from "./settings.ts";
-
-const ACTIVE = ["AR", "UY"];
+import { MAX_INTERVAL, MAX_WEIGHT } from "../shared/limits.ts";
 
 describe("applyWeightsUpdate", () => {
   it("merges a partial update over the current weights", () => {
-    const result = applyWeightsUpdate(defaultWeights(), { AR: 10 }, ACTIVE);
+    const result = applyWeightsUpdate(defaultWeights(), { AR: 10 });
     expect(result).toEqual({
       ok: true,
       weights: { ...defaultWeights(), AR: 10 }
@@ -42,35 +42,26 @@ describe("applyWeightsUpdate", () => {
     ["a weight above the maximum", { AR: MAX_WEIGHT + 1 }],
     ["a string weight", { AR: "10" }]
   ])("rejects %s", (_label, update) => {
-    expect(applyWeightsUpdate(defaultWeights(), update, ACTIVE).ok).toBe(false);
+    expect(applyWeightsUpdate(defaultWeights(), update).ok).toBe(false);
   });
 
-  it("rejects an update that leaves no active format with a weight", () => {
-    const result = applyWeightsUpdate(
-      defaultWeights(),
-      { AR: 0, UY: 0 },
-      ACTIVE
-    );
+  const allZero = () =>
+    Object.fromEntries(Object.keys(defaultWeights()).map(code => [code, 0]));
+
+  it("rejects an update that leaves no format with a weight", () => {
+    const result = applyWeightsUpdate(defaultWeights(), allZero());
     expect(result.ok).toBe(false);
   });
 
-  it("allows zero weights for inactive formats when an active format remains", () => {
-    const result = applyWeightsUpdate(
-      defaultWeights(),
-      { BR: 0, AR: 0 },
-      ACTIVE
-    );
+  it("allows zero weights while another format keeps one", () => {
+    const result = applyWeightsUpdate(defaultWeights(), { BR: 0, AR: 0 });
     expect(result.ok).toBe(true);
   });
 });
 
 describe("applySettingsUpdate", () => {
   it("changes only the language when no weights are sent", () => {
-    const result = applySettingsUpdate(
-      defaultSettings(),
-      { language: "es" },
-      ACTIVE
-    );
+    const result = applySettingsUpdate(defaultSettings(), { language: "es" });
     expect(result).toEqual({
       ok: true,
       settings: { ...defaultSettings(), language: "es" }
@@ -78,11 +69,10 @@ describe("applySettingsUpdate", () => {
   });
 
   it("applies weights and language together", () => {
-    const result = applySettingsUpdate(
-      defaultSettings(),
-      { weights: { AR: 10 }, language: "en-US" },
-      ACTIVE
-    );
+    const result = applySettingsUpdate(defaultSettings(), {
+      weights: { AR: 10 },
+      language: "en-US"
+    });
     expect(result).toEqual({
       ok: true,
       settings: {
@@ -95,11 +85,7 @@ describe("applySettingsUpdate", () => {
   });
 
   it("changes only the interval when only it is sent", () => {
-    const result = applySettingsUpdate(
-      defaultSettings(),
-      { interval: 30 },
-      ACTIVE
-    );
+    const result = applySettingsUpdate(defaultSettings(), { interval: 30 });
     expect(result).toEqual({
       ok: true,
       settings: { ...defaultSettings(), interval: 30 }
@@ -112,15 +98,15 @@ describe("applySettingsUpdate", () => {
     ["a fraction", 2.5],
     ["a non-number", "10"]
   ])("rejects an interval %s", (_label, interval) => {
-    const result = applySettingsUpdate(defaultSettings(), { interval }, ACTIVE);
+    const result = applySettingsUpdate(defaultSettings(), { interval });
     expect(result.ok).toBe(false);
   });
 
   it("accepts the interval bounds", () => {
     for (const interval of [1, MAX_INTERVAL]) {
-      expect(
-        applySettingsUpdate(defaultSettings(), { interval }, ACTIVE).ok
-      ).toBe(true);
+      expect(applySettingsUpdate(defaultSettings(), { interval }).ok).toBe(
+        true
+      );
     }
   });
 
@@ -131,17 +117,26 @@ describe("applySettingsUpdate", () => {
     ["an empty body", {}],
     ["a non-object body", "es"]
   ])("rejects %s", (_label, update) => {
-    expect(applySettingsUpdate(defaultSettings(), update, ACTIVE).ok).toBe(
-      false
-    );
+    expect(applySettingsUpdate(defaultSettings(), update).ok).toBe(false);
+  });
+
+  it("rejects a language that cannot be converted to a string", () => {
+    const result = applySettingsUpdate(defaultSettings(), {
+      language: { toString: null, valueOf: null }
+    });
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        key: "validation.unsupportedLanguage",
+        values: { language: "object" }
+      }
+    });
   });
 
   it("changes only the clock option when only it is sent", () => {
-    const result = applySettingsUpdate(
-      defaultSettings(),
-      { clockOnPlateChange: false },
-      ACTIVE
-    );
+    const result = applySettingsUpdate(defaultSettings(), {
+      clockOnPlateChange: false
+    });
     expect(result).toEqual({
       ok: true,
       settings: { ...defaultSettings(), clockOnPlateChange: false }
@@ -149,20 +144,17 @@ describe("applySettingsUpdate", () => {
   });
 
   it("rejects a clock option that is not a boolean", () => {
-    const result = applySettingsUpdate(
-      defaultSettings(),
-      { clockOnPlateChange: "no" },
-      ACTIVE
-    );
+    const result = applySettingsUpdate(defaultSettings(), {
+      clockOnPlateChange: "no"
+    });
     expect(result.ok).toBe(false);
   });
 
   it("rejects invalid weights even when the language is valid", () => {
-    const result = applySettingsUpdate(
-      defaultSettings(),
-      { weights: { AR: -1 }, language: "es" },
-      ACTIVE
-    );
+    const result = applySettingsUpdate(defaultSettings(), {
+      weights: { AR: -1 },
+      language: "es"
+    });
     expect(result.ok).toBe(false);
   });
 });
@@ -182,7 +174,7 @@ describe("loadSettings and saveSettings", () => {
   });
 
   it("returns defaults when no file exists yet", () => {
-    expect(loadSettings(file, ACTIVE)).toEqual(defaultSettings());
+    expect(loadSettings(file)).toEqual(defaultSettings());
   });
 
   it("round-trips saved settings, creating the directory as needed", () => {
@@ -193,7 +185,7 @@ describe("loadSettings and saveSettings", () => {
       clockOnPlateChange: false
     };
     saveSettings(file, settings);
-    expect(loadSettings(file, ACTIVE)).toEqual(settings);
+    expect(loadSettings(file)).toEqual(settings);
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(settings);
   });
 
@@ -201,7 +193,7 @@ describe("loadSettings and saveSettings", () => {
     const weights = { ...defaultWeights(), AR: 3 };
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify({ weights }));
-    expect(loadSettings(file, ACTIVE)).toEqual({
+    expect(loadSettings(file)).toEqual({
       weights,
       language: "pt-BR",
       interval: 5,
@@ -215,7 +207,7 @@ describe("loadSettings and saveSettings", () => {
       file,
       JSON.stringify({ weights: defaultWeights(), language: "es" })
     );
-    expect(loadSettings(file, ACTIVE)).toEqual({
+    expect(loadSettings(file)).toEqual({
       weights: defaultWeights(),
       language: "es",
       interval: 5,
@@ -229,7 +221,7 @@ describe("loadSettings and saveSettings", () => {
       file,
       JSON.stringify({ weights: defaultWeights(), language: "es", interval: 3 })
     );
-    expect(loadSettings(file, ACTIVE)).toEqual({
+    expect(loadSettings(file)).toEqual({
       weights: defaultWeights(),
       language: "es",
       interval: 3,
@@ -237,45 +229,94 @@ describe("loadSettings and saveSettings", () => {
     });
   });
 
-  it("falls back to defaults when the stored interval is out of range", () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
+  function writeRaw(content: string) {
     mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(
-      file,
-      JSON.stringify({
-        weights: defaultWeights(),
-        language: "es",
-        interval: MAX_INTERVAL + 1
-      })
-    );
-    expect(loadSettings(file, ACTIVE)).toEqual(defaultSettings());
-  });
+    writeFileSync(file, content);
+  }
 
-  it("falls back to defaults for a corrupt file", () => {
+  const backup = () => readFileSync(`${file}.bad`, "utf8");
+
+  it.each([
+    ["an out of range interval", { interval: MAX_INTERVAL + 1 }],
+    ["an unsupported language", { language: "fr" }],
+    ["a language that cannot be stringified", { language: { toString: null } }],
+    ["a non-boolean clock option", { clockOnPlateChange: "no" }],
+    ["weights that are not an object", { weights: 3 }]
+  ])("keeps the other fields and a backup with %s", (_label, invalid) => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    saveSettings(file, defaultSettings());
-    writeFileSync(file, "{not json");
-    expect(loadSettings(file, ACTIVE)).toEqual(defaultSettings());
+    const valid = {
+      weights: { ...defaultWeights(), AR: 3 },
+      language: "es",
+      interval: 12,
+      clockOnPlateChange: false
+    };
+    const content = JSON.stringify({ ...valid, ...invalid });
+    writeRaw(content);
+
+    const defaults = defaultSettings();
+    const [field] = Object.keys(invalid) as (keyof typeof defaults)[];
+    expect(loadSettings(file)).toEqual({
+      ...valid,
+      [field]: defaults[field]
+    });
+    expect(backup()).toBe(content);
   });
 
-  it("falls back to defaults when the stored weights are invalid", () => {
+  it("ignores unknown formats and invalid weights, keeping the rest", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    writeRaw(JSON.stringify({ weights: { XX: 1, AR: -1, UY: 7 } }));
+    expect(loadSettings(file).weights).toEqual({
+      ...defaultWeights(),
+      UY: 7
+    });
+  });
+
+  it.each([
+    ["corrupt JSON", "{not json"],
+    ["a non-object root", "[1]"]
+  ])("falls back to defaults and keeps a backup of %s", (_label, content) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    writeRaw(content);
+    expect(loadSettings(file)).toEqual(defaultSettings());
+    expect(backup()).toBe(content);
+  });
+
+  it("falls back to default weights when none of the stored ones is usable", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     saveSettings(file, {
-      weights: { ...defaultWeights(), AR: 0, UY: 0 },
+      weights: Object.fromEntries(
+        Object.keys(defaultWeights()).map(code => [code, 0])
+      ),
       language: "es",
       interval: 5,
       clockOnPlateChange: true
     });
-    expect(loadSettings(file, ACTIVE)).toEqual(defaultSettings());
+    expect(loadSettings(file)).toEqual({
+      ...defaultSettings(),
+      language: "es"
+    });
   });
 
-  it("falls back to defaults when the stored language is unsupported", () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(
-      file,
-      JSON.stringify({ weights: defaultWeights(), language: "fr" })
+  it("reports whether settings can be written", () => {
+    expect(settingsWriteError(file)).toBeUndefined();
+    writeRaw("{}");
+    expect(settingsWriteError(path.join(file, "below-a-file"))).toBeInstanceOf(
+      Error
     );
-    expect(loadSettings(file, ACTIVE)).toEqual(defaultSettings());
+  });
+
+  it("does not create a backup for a valid file", () => {
+    saveSettings(file, defaultSettings());
+    loadSettings(file);
+    expect(existsSync(`${file}.bad`)).toBe(false);
+  });
+
+  it("moves an unreadable file aside so a save cannot destroy it", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    writeRaw("secret");
+    chmodSync(file, 0o000);
+    expect(loadSettings(file)).toEqual(defaultSettings());
+    chmodSync(`${file}.bad`, 0o600);
+    expect(backup()).toBe("secret");
   });
 });

@@ -15,9 +15,11 @@
   "resumeUpdates": "Resume updates",
   "secondsValue": "{{seconds}} s",
   "serverTimeUnavailable": "Server time unavailable",
+  "serverUnreachable": "Could not reach the server",
   "settings": "Settings",
   "settingsSyncNotice": "Changes apply to every open browser.",
   "settingsTokenPrompt": "Settings token:",
+  "tooManySettingsUpdates": "Too many changes in a short time. Try again later.",
   "updateFrequency": "Update frequency",
   "validation": {
     "clockOnPlateChangeNotBoolean": "clockOnPlateChange must be true or false",

@@ -1,15 +1,9 @@
 import RandExp from "randexp";
 
+import type { GeneratedPlate } from "../shared/protocol.ts";
 import PlateFormats from "./PlateFormats.ts";
 
 export const plateFormatNames = Object.keys(PlateFormats);
-
-export type GeneratedPlate = {
-  plate: string;
-  country: string;
-  code: string;
-  backgroundColor: string;
-};
 
 // Pastel: fixed saturation and high lightness keep every color light.
 export function randomPastelColor(): string {
@@ -17,8 +11,6 @@ export function randomPastelColor(): string {
   return `hsl(${hue}, 65%, 82%)`;
 }
 
-// Each format is picked with probability weight / sum(weights). Formats with
-// no weight or a weight of 0 are never picked.
 const DUPLICATE_RETRIES = 10;
 
 // Wraps a plate source so consecutive calls never return the same plate text
@@ -43,6 +35,8 @@ export function createDuplicateGuard(
   };
 }
 
+// Each format is picked with probability weight / sum(weights). Formats with
+// no weight or a weight of 0 are never picked.
 export function createPlateGenerator(
   formats: readonly string[],
   weights: Readonly<Record<string, number>>,

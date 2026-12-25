@@ -1,5 +1,12 @@
 import { useTranslation } from "react-i18next";
 
+import {
+  MAX_INTERVAL,
+  MAX_WEIGHT,
+  MIN_INTERVAL,
+  MIN_WEIGHT,
+  type Language
+} from "../../shared/limits.ts";
 import { useSettings } from "../hooks/useSettings.ts";
 import Checkbox from "./Checkbox.tsx";
 import Drawer from "./Drawer.tsx";
@@ -7,13 +14,8 @@ import Select from "./Select.tsx";
 import Slider from "./Slider.tsx";
 import "./SettingsDrawer.css";
 
-const MIN_WEIGHT = 0;
-const MAX_WEIGHT = 100;
-const MIN_INTERVAL = 1;
-const MAX_INTERVAL = 60;
-
 // Shown in their own names so each one stays recognizable from any language.
-const LANGUAGE_NAMES: Record<string, string> = {
+const LANGUAGE_NAMES: Record<Language, string> = {
   "pt-BR": "Português (Brasil)",
   es: "Español",
   "en-US": "English (US)"
@@ -21,12 +23,19 @@ const LANGUAGE_NAMES: Record<string, string> = {
 
 type WeightSliderProps = {
   format: string;
+  country: string;
   weight: number;
   share: number;
   onCommit: (format: string, weight: number) => void;
 };
 
-function WeightSlider({ format, weight, share, onCommit }: WeightSliderProps) {
+function WeightSlider({
+  format,
+  country,
+  weight,
+  share,
+  onCommit
+}: WeightSliderProps) {
   return (
     <Slider
       className="weight-slider"
@@ -36,6 +45,9 @@ function WeightSlider({ format, weight, share, onCommit }: WeightSliderProps) {
           {format}
         </>
       }
+      // Keeps the visible code in the name, for voice control.
+      ariaLabel={`${country} (${format})`}
+      formatValueText={value => `${value}, ${share}%`}
       min={MIN_WEIGHT}
       max={MAX_WEIGHT}
       value={weight}
@@ -56,7 +68,9 @@ type SettingsDrawerProps = {
 };
 
 export default function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // Format codes are also ISO region codes.
+  const countryNames = new Intl.DisplayNames(i18n.language, { type: "region" });
   const {
     settings,
     error,
@@ -82,6 +96,11 @@ export default function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
       closeLabel={t("closeSettings")}
     >
       <p className="settings-hint">{t("settingsSyncNotice")}</p>
+      {error && (
+        <p role="alert" className="settings-error">
+          {error}
+        </p>
+      )}
 
       {settings && (
         <section>
@@ -90,7 +109,7 @@ export default function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
             value={settings.language}
             options={settings.languages.map(code => ({
               value: code,
-              label: LANGUAGE_NAMES[code] ?? code
+              label: LANGUAGE_NAMES[code]
             }))}
             onChange={saveLanguage}
           />
@@ -106,6 +125,7 @@ export default function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
             max={MAX_INTERVAL}
             value={settings.interval}
             formatValue={seconds => t("secondsValue", { seconds })}
+            formatValueText={seconds => t("secondsValue", { seconds })}
             onCommit={saveInterval}
           />
         </section>
@@ -126,16 +146,12 @@ export default function SettingsDrawer({ open, onClose }: SettingsDrawerProps) {
         <p className="settings-hint">
           {t("aHigherWeightMakesThatFormatAppearMore")}
         </p>
-        {error && (
-          <p role="alert" className="settings-error">
-            {error}
-          </p>
-        )}
         {settings ? (
           formats.map(format => (
             <WeightSlider
               key={format}
               format={format}
+              country={countryNames.of(format) ?? format}
               weight={weights[format] ?? 0}
               share={
                 total > 0

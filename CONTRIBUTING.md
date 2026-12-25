@@ -34,6 +34,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
 - Add or update tests for behavior changes. Server tests live in `server/*.test.ts`, and component tests live next to the component in `src/components/*.test.tsx`.
 - Update the README when user-facing behavior or the API changes.
 - Translations must be added to every language in `src/locales/` (`pt-BR`, `es`, and `en-US`).
+- Languages and setting limits live in `shared/limits.ts`; REST and socket types live in `shared/protocol.ts`.
 
 ## Adding a plate format
 

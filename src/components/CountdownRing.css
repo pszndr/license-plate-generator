@@ -18,4 +18,16 @@
 .countdown-ring-progress {
   stroke: #222;
   stroke-linecap: round;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+/* 2π × the radius used by the component. */
+@keyframes countdown-ring-drain {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 94.248;
+  }
 }

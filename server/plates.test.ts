@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import PlateFormats from "./PlateFormats.ts";
 import { createDuplicateGuard, createPlateGenerator } from "./plates.ts";
-import type { GeneratedPlate } from "./plates.ts";
+import type { GeneratedPlate } from "../shared/protocol.ts";
 
 describe("createPlateGenerator", () => {
   afterEach(() => {
