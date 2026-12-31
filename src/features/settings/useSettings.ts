@@ -8,13 +8,11 @@ import {
   SettingsAuthError,
   SettingsRequestError,
   SettingsValidationError,
-  updateSettings,
   type SettingsChanges,
   type SettingsPayload
 } from "../../shared/api/api.ts";
 import { getSocket } from "../../shared/api/socket.ts";
-
-const TOKEN_KEY = "settingsToken";
+import { clearSettingsToken, useSettingsToken } from "./useSettingsToken.ts";
 
 function applyChanges(
   settings: SettingsPayload,
@@ -97,25 +95,7 @@ export function useSettings() {
     }
   }, [settings?.language, i18n]);
 
-  const send = useCallback(
-    async (changes: SettingsChanges) => {
-      try {
-        return await updateSettings(
-          changes,
-          sessionStorage.getItem(TOKEN_KEY) ?? undefined
-        );
-      } catch (error) {
-        if (!(error instanceof SettingsAuthError)) throw error;
-        // Ask once; a second rejection is final so a wrong token cannot loop.
-        sessionStorage.removeItem(TOKEN_KEY);
-        const token = window.prompt(t("settingsTokenPrompt"));
-        if (!token) throw error;
-        sessionStorage.setItem(TOKEN_KEY, token);
-        return await updateSettings(changes, token);
-      }
-    },
-    [t]
-  );
+  const send = useSettingsToken();
 
   const save = useCallback(
     (changes: SettingsChanges) => {
@@ -126,7 +106,7 @@ export function useSettings() {
           accept(await send(changes));
         } catch (saveError) {
           if (saveError instanceof SettingsAuthError) {
-            sessionStorage.removeItem(TOKEN_KEY);
+            clearSettingsToken();
           }
           setError(describeError(saveError));
           // The server may have applied the change even though the request failed.
