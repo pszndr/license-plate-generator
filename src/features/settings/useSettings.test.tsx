@@ -7,8 +7,8 @@ import {
   SettingsRequestError,
   SettingsValidationError,
   type SettingsPayload
-} from "../shared/api/api.ts";
-import i18next from "../i18n.ts";
+} from "../../shared/api/api.ts";
+import i18next from "../../i18n.ts";
 import { useSettings } from "./useSettings.ts";
 
 const api = vi.hoisted(() => ({
@@ -16,13 +16,13 @@ const api = vi.hoisted(() => ({
   updateSettings: vi.fn()
 }));
 
-vi.mock("../shared/api/api.ts", async importOriginal => ({
-  ...(await importOriginal<typeof import("../shared/api/api.ts")>()),
+vi.mock("../../shared/api/api.ts", async importOriginal => ({
+  ...(await importOriginal<typeof import("../../shared/api/api.ts")>()),
   fetchSettings: api.fetchSettings,
   updateSettings: api.updateSettings
 }));
 const socket = vi.hoisted(() => ({ on: vi.fn(), off: vi.fn() }));
-vi.mock("../shared/api/socket.ts", () => ({ getSocket: () => socket }));
+vi.mock("../../shared/api/socket.ts", () => ({ getSocket: () => socket }));
 
 const serverState: SettingsPayload = {
   instanceId: "server-1",

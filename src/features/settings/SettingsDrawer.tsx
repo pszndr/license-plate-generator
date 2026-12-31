@@ -6,12 +6,12 @@ import {
   MIN_INTERVAL,
   MIN_WEIGHT,
   type Language
-} from "../../shared/limits.ts";
-import { useSettings } from "../hooks/useSettings.ts";
-import Checkbox from "../shared/ui/Checkbox.tsx";
-import Drawer from "../shared/ui/Drawer.tsx";
-import Select from "../shared/ui/Select.tsx";
-import Slider from "../shared/ui/Slider.tsx";
+} from "../../../shared/limits.ts";
+import { useSettings } from "./useSettings.ts";
+import Checkbox from "../../shared/ui/Checkbox.tsx";
+import Drawer from "../../shared/ui/Drawer.tsx";
+import Select from "../../shared/ui/Select.tsx";
+import Slider from "../../shared/ui/Slider.tsx";
 import "./SettingsDrawer.css";
 
 // Shown in their own names so each one stays recognizable from any language.

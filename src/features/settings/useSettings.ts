@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { Language } from "../../shared/limits.ts";
-import type { ValidationError } from "../../shared/protocol.ts";
+import type { Language } from "../../../shared/limits.ts";
+import type { ValidationError } from "../../../shared/protocol.ts";
 import {
   fetchSettings,
   SettingsAuthError,
@@ -11,8 +11,8 @@ import {
   updateSettings,
   type SettingsChanges,
   type SettingsPayload
-} from "../shared/api/api.ts";
-import { getSocket } from "../shared/api/socket.ts";
+} from "../../shared/api/api.ts";
+import { getSocket } from "../../shared/api/socket.ts";
 
 const TOKEN_KEY = "settingsToken";
 

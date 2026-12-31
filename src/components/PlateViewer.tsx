@@ -13,7 +13,7 @@ import CountdownRing from "../entities/plate/CountdownRing.tsx";
 import Plate from "../entities/plate/Plate.tsx";
 import PlateHistory from "../entities/plate/PlateHistory.tsx";
 import IconButton from "../shared/ui/IconButton.tsx";
-import SettingsDrawer from "./SettingsDrawer.tsx";
+import SettingsDrawer from "../features/settings/SettingsDrawer.tsx";
 import "./PlateViewer.css";
 
 // Set while paused. Each browser keeps its own copy, so pausing never reaches the server.

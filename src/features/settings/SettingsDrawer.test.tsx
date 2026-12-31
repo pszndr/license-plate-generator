@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import i18next from "../i18n.ts";
+import i18next from "../../i18n.ts";
 import SettingsDrawer from "./SettingsDrawer.tsx";
 
 const socket = vi.hoisted(() => {
