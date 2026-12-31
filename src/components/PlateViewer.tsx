@@ -5,13 +5,13 @@ import {
   useLatestPlate,
   type NextPlate,
   type ServerClock
-} from "../hooks/useLatestPlate.ts";
-import { usePlateHistory } from "../hooks/usePlateHistory.ts";
+} from "../entities/plate/useLatestPlate.ts";
+import { usePlateHistory } from "../entities/plate/usePlateHistory.ts";
 import type { LatestPlate, PlateHistoryEntry } from "../shared/api/api.ts";
 import { formatServerTime } from "../shared/lib/serverTime.ts";
-import CountdownRing from "./CountdownRing.tsx";
-import Plate from "./Plate.tsx";
-import PlateHistory from "./PlateHistory.tsx";
+import CountdownRing from "../entities/plate/CountdownRing.tsx";
+import Plate from "../entities/plate/Plate.tsx";
+import PlateHistory from "../entities/plate/PlateHistory.tsx";
 import IconButton from "../shared/ui/IconButton.tsx";
 import SettingsDrawer from "./SettingsDrawer.tsx";
 import "./PlateViewer.css";

@@ -2,8 +2,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { PlateHistoryEntry } from "../shared/api/api.ts";
-import "../i18n.ts";
+import type { PlateHistoryEntry } from "../../shared/api/api.ts";
+import "../../i18n.ts";
 import PlateHistory from "./PlateHistory.tsx";
 
 const entry = (id: number, plate: string, code: string): PlateHistoryEntry => ({

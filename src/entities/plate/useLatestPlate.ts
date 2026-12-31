@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 
-import type { NextPlateDue } from "../../shared/protocol.ts";
-import type { LatestPlate } from "../shared/api/api.ts";
-import { getSocket } from "../shared/api/socket.ts";
-import type { ServerTime } from "../shared/lib/serverTime.ts";
+import type { NextPlateDue } from "../../../shared/protocol.ts";
+import type { LatestPlate } from "../../shared/api/api.ts";
+import { getSocket } from "../../shared/api/socket.ts";
+import type { ServerTime } from "../../shared/lib/serverTime.ts";
 
 // Kept as data rather than text so the viewer can translate it in its own language.
 export type ServerClock =

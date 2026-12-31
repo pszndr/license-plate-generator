@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { NextPlate } from "../hooks/useLatestPlate.ts";
+import type { NextPlate } from "./useLatestPlate.ts";
 import "./CountdownRing.css";
 
 const RADIUS = 15;
