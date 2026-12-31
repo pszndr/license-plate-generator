@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LANGUAGES } from "../../shared/limits.ts";
+import { LANGUAGES } from "../../../shared/limits.ts";
 
 const files = import.meta.glob<object>("./*/translation.json", {
   eager: true,

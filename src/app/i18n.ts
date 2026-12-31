@@ -5,7 +5,7 @@ import {
   DEFAULT_LANGUAGE,
   LANGUAGES,
   type Language
-} from "../shared/limits.ts";
+} from "../../shared/limits.ts";
 import enUSTranslation from "./locales/en-US/translation.json";
 import esTranslation from "./locales/es/translation.json";
 import ptBRTranslation from "./locales/pt-BR/translation.json";

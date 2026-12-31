@@ -8,7 +8,7 @@ import {
   SettingsValidationError,
   type SettingsPayload
 } from "../../shared/api/api.ts";
-import i18next from "../../i18n.ts";
+import i18next from "../../app/i18n.ts";
 import { useSettings } from "./useSettings.ts";
 
 const api = vi.hoisted(() => ({
