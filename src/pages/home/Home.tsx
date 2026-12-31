@@ -1,4 +1,4 @@
-import PlateViewer from "../components/PlateViewer.tsx";
+import PlateViewer from "./PlateViewer.tsx";
 
 export default function Home() {
   return <PlateViewer />;

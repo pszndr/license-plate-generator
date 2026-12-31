@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from "react-router";
 
-import Home from "./pages/Home.tsx";
+import Home from "./pages/home/Home.tsx";
 
 export default function App() {
   return (

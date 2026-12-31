@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App.tsx";
 
-vi.mock("./pages/Home.tsx", () => ({ default: () => <p>home</p> }));
+vi.mock("./pages/home/Home.tsx", () => ({ default: () => <p>home</p> }));
 
 describe("App", () => {
   afterEach(cleanup);
