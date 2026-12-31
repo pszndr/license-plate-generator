@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { PlateHistoryEntry } from "../api.ts";
-import { getSocket } from "../socket.ts";
+import type { PlateHistoryEntry } from "../shared/api/api.ts";
+import { getSocket } from "../shared/api/socket.ts";
 
 // The server owns the history and pushes the full list on connect, after every
 // new plate, and in response to requestState.

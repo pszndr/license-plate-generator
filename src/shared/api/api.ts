@@ -2,14 +2,14 @@ import type {
   SettingsChanges,
   SettingsPayload,
   ValidationError
-} from "../shared/protocol.ts";
+} from "../../../shared/protocol.ts";
 
 export type {
   PlateHistoryEntry,
   SettingsChanges,
   SettingsPayload
-} from "../shared/protocol.ts";
-export type { GeneratedPlate as LatestPlate } from "../shared/protocol.ts";
+} from "../../../shared/protocol.ts";
+export type { GeneratedPlate as LatestPlate } from "../../../shared/protocol.ts";
 
 // Saves run one at a time, so a request that never answers must not block them.
 const REQUEST_TIMEOUT_MS = 10_000;

@@ -1,6 +1,6 @@
-import type { ServerTime } from "../shared/protocol.ts";
+import type { ServerTime } from "../../../shared/protocol.ts";
 
-export type { ServerTime } from "../shared/protocol.ts";
+export type { ServerTime } from "../../../shared/protocol.ts";
 
 // Building a formatter is costly and the clock is formatted on every render.
 const formatters = new Map<string, Intl.DateTimeFormat>();

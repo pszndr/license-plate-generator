@@ -7,12 +7,12 @@ import {
   type ServerClock
 } from "../hooks/useLatestPlate.ts";
 import { usePlateHistory } from "../hooks/usePlateHistory.ts";
-import type { LatestPlate, PlateHistoryEntry } from "../api.ts";
-import { formatServerTime } from "../serverTime.ts";
+import type { LatestPlate, PlateHistoryEntry } from "../shared/api/api.ts";
+import { formatServerTime } from "../shared/lib/serverTime.ts";
 import CountdownRing from "./CountdownRing.tsx";
 import Plate from "./Plate.tsx";
 import PlateHistory from "./PlateHistory.tsx";
-import IconButton from "./IconButton.tsx";
+import IconButton from "../shared/ui/IconButton.tsx";
 import SettingsDrawer from "./SettingsDrawer.tsx";
 import "./PlateViewer.css";
 

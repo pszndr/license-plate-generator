@@ -3,7 +3,7 @@ import { io, type Socket } from "socket.io-client";
 import type {
   ClientToServerEvents,
   ServerToClientEvents
-} from "../shared/protocol.ts";
+} from "../../../shared/protocol.ts";
 
 export type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 

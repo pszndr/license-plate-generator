@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import type { PlateHistoryEntry } from "../api.ts";
+import type { PlateHistoryEntry } from "../shared/api/api.ts";
 import "./PlateHistory.css";
 
 export default function PlateHistory({

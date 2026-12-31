@@ -8,10 +8,10 @@ import {
   type Language
 } from "../../shared/limits.ts";
 import { useSettings } from "../hooks/useSettings.ts";
-import Checkbox from "./Checkbox.tsx";
-import Drawer from "./Drawer.tsx";
-import Select from "./Select.tsx";
-import Slider from "./Slider.tsx";
+import Checkbox from "../shared/ui/Checkbox.tsx";
+import Drawer from "../shared/ui/Drawer.tsx";
+import Select from "../shared/ui/Select.tsx";
+import Slider from "../shared/ui/Slider.tsx";
 import "./SettingsDrawer.css";
 
 // Shown in their own names so each one stays recognizable from any language.

@@ -2,7 +2,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { PlateHistoryEntry } from "../api.ts";
+import type { PlateHistoryEntry } from "../shared/api/api.ts";
 import { usePlateHistory } from "./usePlateHistory.ts";
 
 const socket = vi.hoisted(() => {
@@ -20,7 +20,7 @@ const socket = vi.hoisted(() => {
   };
 });
 
-vi.mock("../socket.ts", () => ({ getSocket: () => socket }));
+vi.mock("../shared/api/socket.ts", () => ({ getSocket: () => socket }));
 
 const entry = (id: number): PlateHistoryEntry => ({
   id,

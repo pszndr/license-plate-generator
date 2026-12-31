@@ -11,8 +11,8 @@ import {
   updateSettings,
   type SettingsChanges,
   type SettingsPayload
-} from "../api.ts";
-import { getSocket } from "../socket.ts";
+} from "../shared/api/api.ts";
+import { getSocket } from "../shared/api/socket.ts";
 
 const TOKEN_KEY = "settingsToken";
 
