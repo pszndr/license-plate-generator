@@ -14,7 +14,11 @@ Thanks for helping improve the License Plate Generator. See [README.md](./README
    npm run lint
    ```
 
-`npm run lint` runs `oxlint` and `prettier --check .`. To fix formatting, run `npx prettier --write <files>`.
+`npm run lint` runs `oxlint`, the layer check (`scripts/check-layers.mjs`) and `prettier --check .`. To fix formatting, run `npx prettier --write <files>`.
+
+## Frontend layers
+
+`src/` follows a Feature-Sliced Design subset — `app`, `pages`, `features`, `entities`, `shared` — and imports may only point downwards: `app` may import from `pages`, `features`, `entities` and `shared`, `pages` from `features` and below, and so on, with `shared` at the bottom. Colocated tests are exempt because they bootstrap the app-level i18n bundle. `scripts/check-layers.mjs`, run by `npm run lint`, enforces this together with the directory structure. The root `shared/` (`protocol.ts`, `limits.ts`) is used by both server and client, so it stays outside `src/` and outside the layering.
 
 ## Commit messages
 
@@ -31,9 +35,9 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/):
 ## Pull requests
 
 - Keep each pull request focused on one change.
-- Add or update tests for behavior changes. Server tests live in `server/*.test.ts`, and component tests live next to the component in `src/components/*.test.tsx`.
+- Add or update tests for behavior changes. Server tests live in `server/*.test.ts`, and frontend tests live next to the module they test, e.g. `src/entities/plate/Plate.test.tsx`.
 - Update the README when user-facing behavior or the API changes.
-- Translations must be added to every language in `src/locales/` (`pt-BR`, `es`, and `en-US`).
+- Translations must be added to every language in `src/app/locales/` (`pt-BR`, `es`, and `en-US`).
 - Languages and setting limits live in `shared/limits.ts`; REST and socket types live in `shared/protocol.ts`.
 
 ## Adding a plate format
